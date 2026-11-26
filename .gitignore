@@ -1,0 +1,14 @@
+.env
+.DS_Store
+.venv/
+venv/
+__pycache__/
+*.pyc
+logs/
+node_modules/
+.next/
+*.tsbuildinfo
+cookies.txt
+evals/results/*.json
+evals/results/*.md
+!evals/results/.gitkeep
