@@ -23,7 +23,7 @@ from evals.metrics import (
     score_case,
 )
 
-VALID_MODES = ("fused", "visual", "transcript", "ocr")
+VALID_MODES = ("fused", "visual", "transcript", "ocr", "hybrid", "semantic")
 
 
 def load_dataset(path: Path) -> list[BenchmarkCase]:
@@ -168,7 +168,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--modes",
         default="fused",
-        help="Comma-separated: fused,visual,transcript,ocr",
+        help="Comma-separated: fused,visual,transcript,ocr,hybrid,semantic",
     )
     parser.add_argument("--top-k", type=int, default=10)
     parser.add_argument("--timeout", type=float, default=120.0)
