@@ -6,3 +6,4 @@ accelerate>=1.2.0
 pillow>=10.0.0
 yt-dlp>=2025.1.0
 easyocr>=1.7.2
+sentence-transformers>=3.0.0

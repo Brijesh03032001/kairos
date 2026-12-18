@@ -7,3 +7,4 @@ uvicorn>=0.27.0
 requests
 duckduckgo-search>=6.0.0
 modal
+anthropic>=2.22.0

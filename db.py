@@ -165,10 +165,16 @@ def search(
     if filter_query:
         stage["filter"] = filter_query
 
-    pipeline: List[dict] = [{"$vectorSearch": stage}]
+    # Attach the score *before* projecting: the similarity lives in stage metadata, and
+    # an inclusion-style projection that forgot to list "score" would otherwise drop it.
+    pipeline: List[dict] = [
+        {"$vectorSearch": stage},
+        {"$addFields": {"score": {"$meta": "vectorSearchScore"}}},
+    ]
     if projection:
+        if any(v for k, v in projection.items() if k != "_id"):  # inclusion-style
+            projection = {**projection, "score": 1}
         pipeline.append({"$project": projection})
-    pipeline.append({"$addFields": {"score": {"$meta": "vectorSearchScore"}}})
 
     cursor = collection.aggregate(pipeline)
     return list(cursor)
@@ -180,6 +186,7 @@ def create_vector_index(
     collection_name: str = "frames",
     db: Union[Database, None] = None,
     client: Union[MongoClient, None] = None,
+    semantic_dimensions: Union[int, None] = None,
 ) -> dict:
     """
     Create the Atlas Vector Search index on the collection (if it doesn't exist).
@@ -191,13 +198,14 @@ def create_vector_index(
         collection_name: Collection to index (default "frames").
         db: Database. If None, uses default from env.
         client: Client. If None, uses default.
+        semantic_dimensions: If set (384 for BGE-small), also index `text_embedding`.
 
     Returns:
         Result of createSearchIndexes (e.g. {"ok": 1, "indexesCreated": [...]}).
     """
     if db is None:
         db = get_db(client=client)
-    definition = vector_index_definition(num_dimensions)
+    definition = vector_index_definition(num_dimensions, semantic_dimensions)
     cmd = {
         "createSearchIndexes": collection_name,
         "indexes": [
@@ -211,25 +219,37 @@ def create_vector_index(
     return db.command(cmd)
 
 
-def vector_index_definition(num_dimensions: int = 512) -> dict:
-    """Return the canonical multimodal Atlas Vector Search definition."""
-    return {
-        "fields": [
+def vector_index_definition(num_dimensions: int = 512, semantic_dimensions: Union[int, None] = None) -> dict:
+    """Return the canonical multimodal Atlas Vector Search definition.
+
+    The four CLIP fields share `num_dimensions`. The optional dedicated text-embedding field
+    (`text_embedding`, e.g. BGE-small = 384-d) has a different width, so it is only declared
+    when `semantic_dimensions` is given; the default definition is unchanged.
+    """
+    fields: List[dict] = [
+        {
+            "type": "vector",
+            "path": path,
+            "numDimensions": num_dimensions,
+            "similarity": "cosine",
+        }
+        for path in (
+            "embedding",
+            "visual_embedding",
+            "transcript_embedding",
+            "ocr_embedding",
+        )
+    ]
+    if semantic_dimensions:
+        fields.append(
             {
                 "type": "vector",
-                "path": path,
-                "numDimensions": num_dimensions,
+                "path": "text_embedding",
+                "numDimensions": int(semantic_dimensions),
                 "similarity": "cosine",
             }
-            for path in (
-                "embedding",
-                "visual_embedding",
-                "transcript_embedding",
-                "ocr_embedding",
-            )
-        ]
-        + [{"type": "filter", "path": "source"}]
-    }
+        )
+    return {"fields": fields + [{"type": "filter", "path": "source"}]}
 
 
 def update_vector_index(
@@ -238,6 +258,7 @@ def update_vector_index(
     collection_name: str = "frames",
     db: Union[Database, None] = None,
     client: Union[MongoClient, None] = None,
+    semantic_dimensions: Union[int, None] = None,
 ) -> dict:
     """Update an existing Atlas vector index to the canonical modality schema."""
     if db is None:
@@ -246,6 +267,6 @@ def update_vector_index(
         {
             "updateSearchIndex": collection_name,
             "name": index_name,
-            "definition": vector_index_definition(num_dimensions),
+            "definition": vector_index_definition(num_dimensions, semantic_dimensions),
         }
     )

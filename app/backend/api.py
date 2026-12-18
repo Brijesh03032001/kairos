@@ -14,7 +14,7 @@ load_dotenv(os.path.join(project_root, ".env"))
 if project_root not in sys.path:
     sys.path.insert(0, project_root)
 
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
@@ -40,6 +40,19 @@ try:
     from time_stamp_grouping import get_timestamps as get_timestamp_segments
 except ImportError:
     get_timestamp_segments = None
+
+# --- RAG layer: hybrid retrieval, grounded answers, guardrails (see docs/RAG_AND_GUARDRAILS.md) ---
+import logging
+import uuid
+
+from app.backend.rag import demo as rag_demo
+from app.backend.rag.guardrails import is_valid_video_url as _is_valid_video_url
+from app.backend.rag.ratelimit import rate_limited
+from app.backend.rag.routes import hybrid_search, router as rag_router, runtime as rag_runtime
+from app.backend.rag.media import pretty_time, source_link, thumbnail_url
+from app.backend.rag.store import no_vectors
+
+logger = logging.getLogger("shotspot.api")
 
 # --- CLIP query embedding ---
 # Production defaults to the deployed Modal embedder so the API container stays
@@ -114,15 +127,36 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+@app.middleware("http")
+async def request_context(request: Request, call_next):
+    """Request id for log correlation + conservative response headers."""
+    request_id = uuid.uuid4().hex[:12]
+    request.state.request_id = request_id
+    started = time.perf_counter()
+    response = await call_next(request)
+    response.headers["X-Request-ID"] = request_id
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Server-Timing"] = f"app;dur={(time.perf_counter() - started) * 1000:.1f}"
+    return response
+
+
+# The RAG router reuses this module's CLIP query embedder and vector-search function
+# (late-bound lambdas so tests can monkeypatch `embed_text` / `search`).
+rag_runtime.clip_embed = lambda text: embed_text(text)
+rag_runtime.search_fn = lambda *args, **kwargs: search(*args, **kwargs)
+app.include_router(rag_router)
+
 # --- Request/Response models 
 
 class ScrapeRequest(BaseModel):
-    urls: List[str]
+    urls: List[str] = Field(max_length=100)
     output_format: str = "json"
 
 class CreateDatasetRequest(BaseModel):
     prompt: str = Field(min_length=1, max_length=500)
-    urls: List[str]
+    urls: List[str] = Field(default_factory=list, max_length=20)
     scale: int = Field(default=10, ge=1, le=100)
 
 class FrameUpload(BaseModel):
@@ -145,8 +179,11 @@ class SearchRequest(BaseModel):
     query: str = Field(min_length=1, max_length=500)
     top_k: int = Field(default=24, ge=1, le=100)
     source_url: Optional[str] = None
-    allowed_sources: Optional[List[str]] = None
-    mode: Literal["fused", "visual", "transcript", "ocr"] = "fused"
+    allowed_sources: Optional[List[str]] = Field(default=None, max_length=50)
+    # fused/visual/transcript/ocr: single CLIP vector (legacy). hybrid: all signals fused
+    # with RRF + calibrated confidence. semantic: dedicated text-embedding signal only.
+    mode: Literal["fused", "visual", "transcript", "ocr", "hybrid", "semantic"] = "fused"
+    signals: Optional[List[Literal["visual", "transcript", "ocr", "semantic", "lexical"]]] = None
     min_score: float = Field(default=0.18, ge=-1.0, le=1.0)
 
 
@@ -193,27 +230,13 @@ def _best_effort_fail_job(source_url: str, error: str) -> None:
 
 
 def is_valid_video_url(url: str) -> bool:
-    """
-    Validates if a URL is a specific video/clip from Twitch OR YouTube.
-    Excludes generic channel pages, directories, or search results.
-    """
-    if "twitch.tv" in url:
-        bad_fragments = ["/clips?", "clips?filter", "/videos?", "videos?filter",
-                         "/directory", "/p/", "/login", "/signup", "/downloads"]
-        if any(bad in url for bad in bad_fragments):
-            return False
-        return any(good in url for good in ["/clip/", "/videos/", "/v/"])
+    """True only for a specific YouTube/Twitch video, clip or short on an allow-listed host.
 
-    if "youtube.com" in url or "youtu.be" in url:
-        if "google.com" in url:
-            return False
-        bad_fragments = ["/channel/", "/user/", "/c/", "/results",
-                         "/feed/", "googleads", "/playlist"]
-        if any(bad in url for bad in bad_fragments):
-            return False
-        return any(good in url for good in ["/watch", "youtu.be/", "/shorts/"])
-
-    return False
+    Host matching is exact (parsed with urllib, not substring search), so
+    ``https://evil.example/?x=youtube.com/watch`` or ``https://youtube.com.evil.io/watch`` are
+    rejected. This also gates ingestion, so it is the SSRF / cost-abuse boundary.
+    """
+    return _is_valid_video_url(url)
 
 
 def _discover_youtube(query: str, max_results: int = 10) -> List[str]:
@@ -303,14 +326,14 @@ def discover_videos(query: str) -> List[str]:
     return discovered[:20]
 
 
-@app.post("/scrape")
+@app.post("/scrape", dependencies=[Depends(rate_limited("scrape", "30/min"))])
 def scrape_endpoint(request: ScrapeRequest):
     """Validate a list of URLs and return which ones are recognised video links."""
     valid = [u for u in request.urls if is_valid_video_url(u)]
     invalid = [u for u in request.urls if not is_valid_video_url(u)]
     return {"valid": valid, "invalid": invalid, "count": len(valid)}
 
-@app.post("/dataset/create")
+@app.post("/dataset/create", dependencies=[Depends(rate_limited("ingest", "5/min"))])
 async def create_dataset_endpoint(request: CreateDatasetRequest):
     print(f"Dataset Creation Request: '{request.prompt}'")
     stats_tracker.current_workers_target = request.scale
@@ -328,7 +351,8 @@ async def create_dataset_endpoint(request: CreateDatasetRequest):
             urls = discover_videos(request.prompt)
             print(f"Discovery Complete. Found {len(urls)} candidate sources.")
         except Exception as e:
-            return {"ok": False, "error": f"Discovery failed: {str(e)}"}
+            logger.warning("discovery failed: %s", e)
+            return {"ok": False, "error": "Discovery failed. Please try again."}
 
     if not urls:
         return {"ok": False, "error": "No sources found. Try providing URLs manually or check your YOUTUBE_API_KEY."}
@@ -367,11 +391,12 @@ async def create_dataset_endpoint(request: CreateDatasetRequest):
                     "job_id": call.object_id
                 })
             except Exception as e:
-                _best_effort_fail_job(url, str(e))
+                logger.warning("failed to start ingestion for %s: %s", url, e)
+                _best_effort_fail_job(url, type(e).__name__)
                 results.append({
                     "url": url,
                     "status": "error",
-                    "error": str(e)
+                    "error": "Failed to start ingestion for this URL."
                 })
                 
     except modal.exception.NotFoundError:
@@ -381,7 +406,8 @@ async def create_dataset_endpoint(request: CreateDatasetRequest):
             "message": "Please run `modal deploy modal/ingestor.py`."
         }
     except Exception as e:
-        return {"ok": False, "error": str(e)}
+        logger.warning("dataset creation failed: %s", e)
+        return {"ok": False, "error": "Could not start the ingestion pipeline."}
 
     return {
         "ok": True, 
@@ -390,8 +416,8 @@ async def create_dataset_endpoint(request: CreateDatasetRequest):
         "mode": "discovery" if discovery_mode else "manual"
     }
 
-@app.get("/dataset/export")
-def export_dataset(query: Optional[str] = None):
+@app.get("/dataset/export", dependencies=[Depends(rate_limited("export", "10/min"))])
+def export_dataset(query: Optional[str] = Query(default=None, max_length=500)):
     """
     Export dataset as a ZIP file containing JSON metadata.
     """
@@ -402,11 +428,12 @@ def export_dataset(query: Optional[str] = None):
         if query:
             # Vector search if query provided
             vec = embed_text(query)
-            results = search(vec, top_k=100) # Fetch up to 100 relevant
+            results = search(vec, top_k=100, projection=no_vectors())  # up to 100 relevant, vectors excluded
         else:
-            # Dump latest 100 if no query
+            # Dump latest 100 if no query. Embedding vectors are metadata-irrelevant and
+            # ~10 KB each, so they are excluded from the public export.
             coll = get_collection()
-            cursor = coll.find().sort("_id", -1).limit(100)
+            cursor = coll.find({}, no_vectors()).sort("_id", -1).limit(100)
             results = list(cursor)
 
         # 2. Create ZIP in memory
@@ -443,7 +470,8 @@ def export_dataset(query: Optional[str] = None):
         )
         
     except Exception as e:
-        raise HTTPException(500, f"Export failed: {str(e)}")
+        logger.warning("export failed: %s", e)
+        raise HTTPException(500, "Export failed. Please try again.")
 
 # --- Endpoints ---
 
@@ -456,6 +484,8 @@ def root():
 @app.get("/health")
 def health():
     """Readiness check including the configured MongoDB connection."""
+    if rag_demo.demo_enabled():
+        return {"status": "ok", "database": "demo", "demo": True}
     try:
         client = get_client(server_selection_timeout_ms=2000)
         try:
@@ -492,12 +522,15 @@ def stats():
     is_active = (now - stats_tracker.last_frame_arrival_time) < 10
     active = stats_tracker.current_workers_target if is_active else 0
     
-    # Get total count from DB
-    try:
-        coll = get_collection()
-        total_count = coll.count_documents({})
-    except:
-        total_count = 0
+    # Get total count from DB (the demo corpus lives in memory, so never touch Mongo then)
+    if rag_demo.demo_enabled():
+        total_count = len(rag_demo.demo_docs())
+    else:
+        try:
+            coll = get_collection()
+            total_count = coll.count_documents({})
+        except Exception:
+            total_count = 0
     
     return {
         "active_workers": active, 
@@ -568,109 +601,73 @@ def upload_frames_bulk(body: FrameUploadBulk):
             
     return {"ok": True, "count": len(ids), "ids": ids}
 
-@app.post("/search")
+@app.post("/search", dependencies=[Depends(rate_limited("search", "60/min"))])
 def search_frames(req: SearchRequest):
     """
-    Text-to-Image Search.
-    1. Embed query (text) -> vector
-    2. Search MongoDB
+    Text-to-moment search.
+
+    mode=hybrid|semantic -> multi-signal retrieval with RRF fusion, a calibrated confidence and
+    explainable matched_by (see app/backend/rag). Other modes are the original single-vector
+    CLIP searches, kept for backward compatibility and for the evaluation harness.
     """
-    print(f"Searching for: {req.query}")
-    
+    sources = req.allowed_sources or ([req.source_url] if req.source_url else None)
+
+    # The in-memory demo corpus has no CLIP vectors, so every mode uses the hybrid path there.
+    if req.mode in ("hybrid", "semantic") or rag_demo.demo_enabled():
+        signals = ["semantic"] if req.mode == "semantic" else req.signals
+        return hybrid_search(query=req.query, top_k=req.top_k, sources=sources, signals=signals)
+
     # 1. Embed
     try:
-        if not req.query:
-             # Return random/latest if empty
-             pass 
         vector = embed_text(req.query)
     except Exception as e:
-        print(f"Embedding failed: {e}")
-        return {"ok": False, "error": str(e)}
+        logger.warning("query embedding failed: %s", e)
+        return {"ok": False, "error": "Search is temporarily unavailable. Please try again."}
 
-    # 2. Search DB
+    # 2. Search DB. Vectors are projected away (they are ~10 KB each and never shown).
+    search_kwargs = dict(
+        top_k=req.top_k,
+        vector_path=SEARCH_VECTOR_PATHS[req.mode],
+        projection=no_vectors(),
+    )
+    filter_q = {"source": {"$in": sources}} if sources else None
     try:
-        # Build Filter Query
-        filter_q = {}
-        if req.source_url:
-            print(f"Filtering by source: {req.source_url}")
-            filter_q["source"] = req.source_url
-        
-        if req.allowed_sources:
-            print(f"Filtering by {len(req.allowed_sources)} allowed sources")
-            # MongoDB Atlas Search syntax for "IN" is slightly different depending on mapping
-            # Standard MQL match uses $in
-            filter_q["source"] = {"$in": req.allowed_sources}
-
-        results = search(
-            vector,
-            top_k=req.top_k,
-            filter_query=filter_q,
-            vector_path=SEARCH_VECTOR_PATHS[req.mode],
-        )
+        results = search(vector, filter_query=filter_q, **search_kwargs)
     except Exception as e:
-        error_msg = str(e)
-        # Handle missing index configuration gracefully
-        if "needs to be indexed as filter" in error_msg:
-            print("⚠️ CRITICAL WARNING: MongoDB Atlas Index is missing the 'filter' definition.")
-            print("   Falling back to UNFILTERED search so the app works.")
-            print("   ACTION REQUIRED: Add {'type': 'filter', 'path': 'source'} to your Atlas Search Index.")
-            
-            # Fallback: Retry without the filter
-            results = search(
-                vector,
-                top_k=req.top_k,
-                filter_query=None,
-                vector_path=SEARCH_VECTOR_PATHS[req.mode],
+        if sources and "needs to be indexed as filter" in str(e):
+            logger.warning(
+                "Atlas index is missing the 'source' filter field; filtering in-process instead. "
+                "ACTION: add {'type': 'filter', 'path': 'source'} to the vector index."
             )
+            allowed = set(sources)
+            # Retry unfiltered, then enforce the allow-list ourselves: the previous behaviour
+            # silently returned results from *other* sources.
+            try:
+                results = [d for d in search(vector, filter_query=None, **search_kwargs) if d.get("source") in allowed]
+            except Exception as retry_error:
+                logger.warning("DB search failed: %s", retry_error)
+                return {"ok": False, "error": "Search is temporarily unavailable. Please try again."}
         else:
-            print(f"DB Search failed: {e}")
-            return {"ok": False, "error": str(e)}
-        
+            logger.warning("DB search failed: %s", e)
+            return {"ok": False, "error": "Search is temporarily unavailable. Please try again."}
+
     # 3. Format for Frontend
     formatted = []
     for doc in results:
-        # Filter out low relevance scores (Noise reduction)
-        # Cosine similarity for CLIP usually effectively ranges 0.2-0.3 for good matches
+        # Drop low-relevance hits (cosine similarity for CLIP text->image is ~0.2-0.3 for good matches)
         score = doc.get("score", 0)
         if score < req.min_score:
             continue
-            
-        # doc has: embedding, time, title, source, score (from search)
-        
-        # Calculate pretty timestamp
+
         ts = doc.get("time", 0)
-        minutes = int(ts // 60)
-        seconds = int(ts % 60)
-        time_str = f"{minutes}m {seconds}s"
-        
-        # Generate direct link to timestamp
         source = doc.get("source", "")
-        link = source
-        if "twitch.tv" in source:
-             link = f"{source}?t={int(ts)}s"
-        elif "youtube.com" in source or "youtu.be" in source:
-             separator = "&" if "?" in source else "?"
-             link = f"{source}{separator}t={int(ts)}s"
-             
-        thumbnail_url = None
-        youtube_match = None
-        if "youtube.com" in source or "youtu.be" in source:
-            import re
-
-            youtube_match = re.search(
-                r"(?:youtube\.com/watch\?v=|youtu\.be/)([A-Za-z0-9_-]+)",
-                source,
-            )
-        if youtube_match:
-            thumbnail_url = f"https://img.youtube.com/vi/{youtube_match.group(1)}/hqdefault.jpg"
-
         formatted.append({
             "id": str(doc.get("_id")),
-            "url": thumbnail_url,
-            "timestamp": time_str,
+            "url": thumbnail_url(source),
+            "timestamp": pretty_time(ts),
             "timestamp_seconds": int(ts),
-            "score": doc.get("score", 0),
-            "source_url": link,
+            "score": score,
+            "source_url": source_link(source, ts),
             "title": doc.get("title", "Unknown"),
             "transcript": doc.get("text_context", ""),
             "ocr_text": doc.get("ocr_text", ""),
@@ -700,9 +697,19 @@ def group_timestamps(body: GroupTimestampsRequest):
     except Exception as e:
         return {"ok": False, "error": str(e), "starts": []}
 
-@app.post("/ingest/start")
-async def start_ingest(source_url: str, prompt: str, scale: int = 10, stealth: bool = False):
+@app.post("/ingest/start", dependencies=[Depends(rate_limited("ingest", "5/min"))])
+async def start_ingest(
+    source_url: str = Query(max_length=2048),
+    prompt: str = Query(min_length=1, max_length=500),
+    scale: int = Query(default=10, ge=1, le=100),
+    stealth: bool = False,  # accepted for client compatibility; has no effect
+):
     """Trigger the ingestion process via the imported Modal function"""
+
+    # Same allow-list as /dataset/create. Without this, anyone could point a GPU job at an
+    # arbitrary URL (SSRF / cost abuse).
+    if not is_valid_video_url(source_url):
+        raise HTTPException(status_code=400, detail="source_url must be a specific YouTube or Twitch video URL.")
     
     # Update Stats Target
     stats_tracker.current_workers_target = scale
@@ -732,11 +739,11 @@ async def start_ingest(source_url: str, prompt: str, scale: int = 10, stealth: b
             "message": "❌ Please run `modal deploy modal/ingestor.py` in your terminal to deploy the function first."
         }
     except Exception as e:
-        print(f"Modal invocation failed: {e}")
-        _best_effort_fail_job(source_url, str(e))
+        logger.warning("Modal invocation failed: %s", e)
+        _best_effort_fail_job(source_url, type(e).__name__)
         return {
             "ok": False,
-            "error": str(e),
+            "error": "Failed to trigger the Modal ingestion function.",
             "message": "Failed to trigger the Modal ingestion function."
         }
 
