@@ -56,7 +56,7 @@ const config: Config = {
       },
       fontFamily: {
         mono: ["Geist Mono", "JetBrains Mono", "monospace"],
-        sans: ["Inter", "sans-serif"],
+        sans: ["Inter", "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"],
       },
     },
   },
