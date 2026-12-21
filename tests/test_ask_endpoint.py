@@ -10,6 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import app.backend.api as api
+from app.backend.rag.entailment import NLIScore
 from app.backend.rag.generation import CANARY, LLMError, LLMRefusal, LLMResult
 from app.backend.rag.routes import runtime
 
@@ -41,6 +42,21 @@ class FakeLLM:
         return LLMResult(data=self.script(user, moment_ids(user)), model=self.model, input_tokens=100, output_tokens=40)
 
 
+class FakeNLI:
+    """Scripted entailment model: records the pairs it is asked about."""
+
+    name = "fake-nli"
+    model_name = "fake-nli"
+
+    def __init__(self, entailment=0.98, contradiction=0.0):
+        self.value = NLIScore(entailment, contradiction, "the supporting window")
+        self.calls: list = []
+
+    def score(self, pairs):
+        self.calls.append(list(pairs))
+        return [self.value for _ in pairs]
+
+
 def moment_ids(prompt: str) -> dict:
     """Map a keyword to the moment id whose evidence contains it."""
     blocks = re.findall(r'<moment id="(M\d+)".*?</moment>', prompt, flags=re.S)
@@ -70,8 +86,9 @@ def ask(monkeypatch):
     monkeypatch.setattr(runtime, "reranker", None)
     client = TestClient(api.app)
 
-    def call(question=LANDING_Q, llm=None, **extra):
+    def call(question=LANDING_Q, llm=None, entailment=None, **extra):
         monkeypatch.setattr(runtime, "llm", llm)
+        monkeypatch.setattr(runtime, "entailment", entailment)
         response = client.post("/ask", json={"question": question, **extra})
         assert response.status_code == 200, response.text
         return response.json()
@@ -167,6 +184,65 @@ def test_strict_verification_accepts_when_the_judge_agrees(ask):
     data = ask(llm=llm, verify="strict")
     assert data["answer_mode"] == "generative" and data["grounding"]["judge_used"] is True
     assert data["grounding"]["verification"] == "strict"
+
+
+# ---------------------------------------------------------------- local entailment (verify=nli) ------
+
+
+def test_nli_mode_keeps_a_sentence_the_entailment_model_accepts(ask):
+    nli = FakeNLI(entailment=0.98)
+    data = ask(llm=FakeLLM(lambda p, ids: answer([good_sentence(ids)])), entailment=nli, verify="nli")
+    assert data["answer_mode"] == "generative" and data["grounding"]["nli_used"] is True
+    assert data["grounding"]["verification"] == "nli"
+    sentence = data["sentences"][0]
+    assert sentence["entailment"] == 0.98 and sentence["support_span"] == "the supporting window"
+    assert nli.calls and nli.calls[0][0][1] == LANDING_SENTENCE  # asked about the claim, not the question
+
+
+def test_nli_mode_replaces_a_sentence_the_evidence_does_not_entail_with_the_extractive_answer(ask):
+    # The words all appear in the evidence (so the lexical checks pass): only the relationship is wrong.
+    nli = FakeNLI(entailment=0.04, contradiction=0.93)
+    data = ask(llm=FakeLLM(lambda p, ids: answer([good_sentence(ids)])), entailment=nli, verify="nli")
+    assert data["answer_mode"] == "extractive" and data["fallback_reason"] == "verification_failed"
+    assert data["grounding"]["requested_verification"] == "nli"
+    assert data["grounding"]["verification"] == "standard"  # the displayed extractive answer is verbatim quotes
+    # the rejected sentence is still reported, with the reason, so the user can see what was caught
+    removed = data["grounding"]["removed"]
+    assert [r["text"] for r in removed] == [LANDING_SENTENCE] and removed[0]["issues"] == ["nli_contradicted"]
+
+
+def test_nli_mode_names_the_reason_when_the_model_is_not_available(ask):
+    data = ask(llm=FakeLLM(lambda p, ids: answer([good_sentence(ids)])), entailment=None, verify="nli")
+    assert data["answer_mode"] == "extractive" and data["fallback_reason"] == "nli_unavailable"
+
+
+def test_standard_mode_never_calls_the_entailment_model(ask):
+    nli = FakeNLI()
+    data = ask(llm=FakeLLM(lambda p, ids: answer([good_sentence(ids)])), entailment=nli)
+    assert data["answer_mode"] == "generative" and nli.calls == [] and data["grounding"]["nli_used"] is False
+    assert data["sentences"][0]["entailment"] is None
+
+
+def test_strict_mode_uses_the_entailment_model_when_present_and_the_judge_too(ask):
+    nli = FakeNLI()
+    llm = FakeLLM(lambda p, ids: answer([good_sentence(ids)]), judge=True)
+    data = ask(llm=llm, entailment=nli, verify="strict")
+    assert data["answer_mode"] == "generative" and nli.calls and llm.judge_calls == 1
+    assert data["grounding"]["nli_used"] and data["grounding"]["judge_used"]
+
+
+def test_strict_mode_without_the_entailment_model_still_works_with_just_the_judge(ask):
+    llm = FakeLLM(lambda p, ids: answer([good_sentence(ids)]), judge=True)
+    data = ask(llm=llm, entailment=None, verify="strict")
+    assert data["answer_mode"] == "generative" and data["grounding"]["nli_used"] is False
+
+
+def test_pipeline_info_reports_the_entailment_backend_and_verify_modes():
+    client = TestClient(api.app)
+    info = client.get("/pipeline/info").json()
+    assert info["generation"]["verify_modes"] == ["standard", "nli", "strict"]
+    nli = info["verification"]["nli"]
+    assert {"enabled", "backend", "model", "threshold", "loaded", "dependencies_installed"} <= set(nli)
 
 
 # ---------------------------------------------------------------- failures of the model --------------

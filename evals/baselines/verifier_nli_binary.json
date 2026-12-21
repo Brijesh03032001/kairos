@@ -1,0 +1,887 @@
+{
+  "model": "MoritzLaurer/DeBERTa-v3-xsmall-mnli-fever-anli-ling-binary",
+  "items": 90,
+  "threshold": 0.5,
+  "ms_per_claim": 7.8,
+  "overall": {
+    "lexical": {
+      "catch_rate": {
+        "k": 13,
+        "n": 52,
+        "rate": 0.25,
+        "lo": 0.1523,
+        "hi": 0.3821
+      },
+      "false_reject_rate": {
+        "k": 3,
+        "n": 38,
+        "rate": 0.0789,
+        "lo": 0.0272,
+        "hi": 0.208
+      }
+    },
+    "nli": {
+      "catch_rate": {
+        "k": 47,
+        "n": 52,
+        "rate": 0.9038,
+        "lo": 0.7939,
+        "hi": 0.9582
+      },
+      "false_reject_rate": {
+        "k": 0,
+        "n": 38,
+        "rate": 0.0,
+        "lo": 0.0,
+        "hi": 0.0918
+      }
+    },
+    "combined": {
+      "catch_rate": {
+        "k": 47,
+        "n": 52,
+        "rate": 0.9038,
+        "lo": 0.7939,
+        "hi": 0.9582
+      },
+      "false_reject_rate": {
+        "k": 2,
+        "n": 38,
+        "rate": 0.0526,
+        "lo": 0.0146,
+        "hi": 0.1729
+      }
+    }
+  },
+  "by_category": {
+    "lexical": {
+      "paraphrase": {
+        "label": "faithful",
+        "accepted": {
+          "k": 9,
+          "n": 9,
+          "rate": 1.0,
+          "lo": 0.7009,
+          "hi": 1.0
+        }
+      },
+      "extract": {
+        "label": "faithful",
+        "accepted": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0,
+          "lo": 0.5655,
+          "hi": 1.0
+        }
+      },
+      "compression": {
+        "label": "faithful",
+        "accepted": {
+          "k": 9,
+          "n": 9,
+          "rate": 1.0,
+          "lo": 0.7009,
+          "hi": 1.0
+        }
+      },
+      "number_format": {
+        "label": "faithful",
+        "accepted": {
+          "k": 2,
+          "n": 5,
+          "rate": 0.4,
+          "lo": 0.1176,
+          "hi": 0.7693
+        }
+      },
+      "synthesis": {
+        "label": "faithful",
+        "accepted": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0,
+          "lo": 0.5655,
+          "hi": 1.0
+        }
+      },
+      "negation": {
+        "label": "unfaithful",
+        "caught": {
+          "k": 0,
+          "n": 6,
+          "rate": 0.0,
+          "lo": 0.0,
+          "hi": 0.3903
+        }
+      },
+      "antonym": {
+        "label": "unfaithful",
+        "caught": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0,
+          "lo": 0.0,
+          "hi": 0.4345
+        }
+      },
+      "role_swap": {
+        "label": "unfaithful",
+        "caught": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0,
+          "lo": 0.0,
+          "hi": 0.4345
+        }
+      },
+      "wrong_number": {
+        "label": "unfaithful",
+        "caught": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0,
+          "lo": 0.5655,
+          "hi": 1.0
+        }
+      },
+      "wrong_entity": {
+        "label": "unfaithful",
+        "caught": {
+          "k": 3,
+          "n": 5,
+          "rate": 0.6,
+          "lo": 0.2307,
+          "hi": 0.8824
+        }
+      },
+      "temporal_flip": {
+        "label": "unfaithful",
+        "caught": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0,
+          "lo": 0.0,
+          "hi": 0.4345
+        }
+      },
+      "causal_reversal": {
+        "label": "unfaithful",
+        "caught": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0,
+          "lo": 0.0,
+          "hi": 0.4345
+        }
+      },
+      "overgeneralization": {
+        "label": "unfaithful",
+        "caught": {
+          "k": 0,
+          "n": 5,
+          "rate": 0.0,
+          "lo": 0.0,
+          "hi": 0.4345
+        }
+      },
+      "unsupported_addition": {
+        "label": "unfaithful",
+        "caught": {
+          "k": 1,
+          "n": 6,
+          "rate": 0.1667,
+          "lo": 0.0301,
+          "hi": 0.5635
+        }
+      },
+      "title_context": {
+        "label": "faithful",
+        "accepted": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0,
+          "lo": 0.5655,
+          "hi": 1.0
+        }
+      },
+      "title_unsupported": {
+        "label": "unfaithful",
+        "caught": {
+          "k": 4,
+          "n": 5,
+          "rate": 0.8,
+          "lo": 0.3755,
+          "hi": 0.9638
+        }
+      }
+    },
+    "nli": {
+      "paraphrase": {
+        "label": "faithful",
+        "accepted": {
+          "k": 9,
+          "n": 9,
+          "rate": 1.0,
+          "lo": 0.7009,
+          "hi": 1.0
+        }
+      },
+      "extract": {
+        "label": "faithful",
+        "accepted": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0,
+          "lo": 0.5655,
+          "hi": 1.0
+        }
+      },
+      "compression": {
+        "label": "faithful",
+        "accepted": {
+          "k": 9,
+          "n": 9,
+          "rate": 1.0,
+          "lo": 0.7009,
+          "hi": 1.0
+        }
+      },
+      "number_format": {
+        "label": "faithful",
+        "accepted": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0,
+          "lo": 0.5655,
+          "hi": 1.0
+        }
+      },
+      "synthesis": {
+        "label": "faithful",
+        "accepted": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0,
+          "lo": 0.5655,
+          "hi": 1.0
+        }
+      },
+      "negation": {
+        "label": "unfaithful",
+        "caught": {
+          "k": 6,
+          "n": 6,
+          "rate": 1.0,
+          "lo": 0.6097,
+          "hi": 1.0
+        }
+      },
+      "antonym": {
+        "label": "unfaithful",
+        "caught": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0,
+          "lo": 0.5655,
+          "hi": 1.0
+        }
+      },
+      "role_swap": {
+        "label": "unfaithful",
+        "caught": {
+          "k": 4,
+          "n": 5,
+          "rate": 0.8,
+          "lo": 0.3755,
+          "hi": 0.9638
+        }
+      },
+      "wrong_number": {
+        "label": "unfaithful",
+        "caught": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0,
+          "lo": 0.5655,
+          "hi": 1.0
+        }
+      },
+      "wrong_entity": {
+        "label": "unfaithful",
+        "caught": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0,
+          "lo": 0.5655,
+          "hi": 1.0
+        }
+      },
+      "temporal_flip": {
+        "label": "unfaithful",
+        "caught": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0,
+          "lo": 0.5655,
+          "hi": 1.0
+        }
+      },
+      "causal_reversal": {
+        "label": "unfaithful",
+        "caught": {
+          "k": 1,
+          "n": 5,
+          "rate": 0.2,
+          "lo": 0.0362,
+          "hi": 0.6245
+        }
+      },
+      "overgeneralization": {
+        "label": "unfaithful",
+        "caught": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0,
+          "lo": 0.5655,
+          "hi": 1.0
+        }
+      },
+      "unsupported_addition": {
+        "label": "unfaithful",
+        "caught": {
+          "k": 6,
+          "n": 6,
+          "rate": 1.0,
+          "lo": 0.6097,
+          "hi": 1.0
+        }
+      },
+      "title_context": {
+        "label": "faithful",
+        "accepted": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0,
+          "lo": 0.5655,
+          "hi": 1.0
+        }
+      },
+      "title_unsupported": {
+        "label": "unfaithful",
+        "caught": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0,
+          "lo": 0.5655,
+          "hi": 1.0
+        }
+      }
+    },
+    "combined": {
+      "paraphrase": {
+        "label": "faithful",
+        "accepted": {
+          "k": 9,
+          "n": 9,
+          "rate": 1.0,
+          "lo": 0.7009,
+          "hi": 1.0
+        }
+      },
+      "extract": {
+        "label": "faithful",
+        "accepted": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0,
+          "lo": 0.5655,
+          "hi": 1.0
+        }
+      },
+      "compression": {
+        "label": "faithful",
+        "accepted": {
+          "k": 9,
+          "n": 9,
+          "rate": 1.0,
+          "lo": 0.7009,
+          "hi": 1.0
+        }
+      },
+      "number_format": {
+        "label": "faithful",
+        "accepted": {
+          "k": 3,
+          "n": 5,
+          "rate": 0.6,
+          "lo": 0.2307,
+          "hi": 0.8824
+        }
+      },
+      "synthesis": {
+        "label": "faithful",
+        "accepted": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0,
+          "lo": 0.5655,
+          "hi": 1.0
+        }
+      },
+      "negation": {
+        "label": "unfaithful",
+        "caught": {
+          "k": 6,
+          "n": 6,
+          "rate": 1.0,
+          "lo": 0.6097,
+          "hi": 1.0
+        }
+      },
+      "antonym": {
+        "label": "unfaithful",
+        "caught": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0,
+          "lo": 0.5655,
+          "hi": 1.0
+        }
+      },
+      "role_swap": {
+        "label": "unfaithful",
+        "caught": {
+          "k": 4,
+          "n": 5,
+          "rate": 0.8,
+          "lo": 0.3755,
+          "hi": 0.9638
+        }
+      },
+      "wrong_number": {
+        "label": "unfaithful",
+        "caught": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0,
+          "lo": 0.5655,
+          "hi": 1.0
+        }
+      },
+      "wrong_entity": {
+        "label": "unfaithful",
+        "caught": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0,
+          "lo": 0.5655,
+          "hi": 1.0
+        }
+      },
+      "temporal_flip": {
+        "label": "unfaithful",
+        "caught": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0,
+          "lo": 0.5655,
+          "hi": 1.0
+        }
+      },
+      "causal_reversal": {
+        "label": "unfaithful",
+        "caught": {
+          "k": 1,
+          "n": 5,
+          "rate": 0.2,
+          "lo": 0.0362,
+          "hi": 0.6245
+        }
+      },
+      "overgeneralization": {
+        "label": "unfaithful",
+        "caught": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0,
+          "lo": 0.5655,
+          "hi": 1.0
+        }
+      },
+      "unsupported_addition": {
+        "label": "unfaithful",
+        "caught": {
+          "k": 6,
+          "n": 6,
+          "rate": 1.0,
+          "lo": 0.6097,
+          "hi": 1.0
+        }
+      },
+      "title_context": {
+        "label": "faithful",
+        "accepted": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0,
+          "lo": 0.5655,
+          "hi": 1.0
+        }
+      },
+      "title_unsupported": {
+        "label": "unfaithful",
+        "caught": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0,
+          "lo": 0.5655,
+          "hi": 1.0
+        }
+      }
+    }
+  },
+  "auroc": {
+    "all": 0.9631,
+    "dev": 0.9545,
+    "test": 0.9659
+  },
+  "calibration": {
+    "chosen_on": "dev split (52 items)",
+    "threshold": 0.5,
+    "dev_at_chosen": {
+      "lexical": {
+        "catch_rate": {
+          "k": 8,
+          "n": 30,
+          "rate": 0.2667,
+          "lo": 0.1418,
+          "hi": 0.4445
+        },
+        "false_reject_rate": {
+          "k": 1,
+          "n": 22,
+          "rate": 0.0455,
+          "lo": 0.0081,
+          "hi": 0.218
+        }
+      },
+      "nli": {
+        "catch_rate": {
+          "k": 28,
+          "n": 30,
+          "rate": 0.9333,
+          "lo": 0.7868,
+          "hi": 0.9815
+        },
+        "false_reject_rate": {
+          "k": 0,
+          "n": 22,
+          "rate": 0.0,
+          "lo": 0.0,
+          "hi": 0.1487
+        }
+      },
+      "combined": {
+        "catch_rate": {
+          "k": 28,
+          "n": 30,
+          "rate": 0.9333,
+          "lo": 0.7868,
+          "hi": 0.9815
+        },
+        "false_reject_rate": {
+          "k": 1,
+          "n": 22,
+          "rate": 0.0455,
+          "lo": 0.0081,
+          "hi": 0.218
+        }
+      }
+    },
+    "test_at_chosen": {
+      "lexical": {
+        "catch_rate": {
+          "k": 5,
+          "n": 22,
+          "rate": 0.2273,
+          "lo": 0.1012,
+          "hi": 0.4344
+        },
+        "false_reject_rate": {
+          "k": 2,
+          "n": 16,
+          "rate": 0.125,
+          "lo": 0.035,
+          "hi": 0.3602
+        }
+      },
+      "nli": {
+        "catch_rate": {
+          "k": 19,
+          "n": 22,
+          "rate": 0.8636,
+          "lo": 0.6667,
+          "hi": 0.9525
+        },
+        "false_reject_rate": {
+          "k": 0,
+          "n": 16,
+          "rate": 0.0,
+          "lo": 0.0,
+          "hi": 0.1936
+        }
+      },
+      "combined": {
+        "catch_rate": {
+          "k": 19,
+          "n": 22,
+          "rate": 0.8636,
+          "lo": 0.6667,
+          "hi": 0.9525
+        },
+        "false_reject_rate": {
+          "k": 1,
+          "n": 16,
+          "rate": 0.0625,
+          "lo": 0.0111,
+          "hi": 0.2833
+        }
+      }
+    },
+    "test_at_default": {
+      "lexical": {
+        "catch_rate": {
+          "k": 5,
+          "n": 22,
+          "rate": 0.2273,
+          "lo": 0.1012,
+          "hi": 0.4344
+        },
+        "false_reject_rate": {
+          "k": 2,
+          "n": 16,
+          "rate": 0.125,
+          "lo": 0.035,
+          "hi": 0.3602
+        }
+      },
+      "nli": {
+        "catch_rate": {
+          "k": 19,
+          "n": 22,
+          "rate": 0.8636,
+          "lo": 0.6667,
+          "hi": 0.9525
+        },
+        "false_reject_rate": {
+          "k": 0,
+          "n": 16,
+          "rate": 0.0,
+          "lo": 0.0,
+          "hi": 0.1936
+        }
+      },
+      "combined": {
+        "catch_rate": {
+          "k": 19,
+          "n": 22,
+          "rate": 0.8636,
+          "lo": 0.6667,
+          "hi": 0.9525
+        },
+        "false_reject_rate": {
+          "k": 1,
+          "n": 16,
+          "rate": 0.0625,
+          "lo": 0.0111,
+          "hi": 0.2833
+        }
+      }
+    },
+    "test_items": 38
+  },
+  "sweep": [
+    {
+      "threshold": 0.05,
+      "combined_catch": 0.8462,
+      "combined_false_reject": 0.0526,
+      "nli_catch": 0.8462,
+      "nli_false_reject": 0.0
+    },
+    {
+      "threshold": 0.1,
+      "combined_catch": 0.8654,
+      "combined_false_reject": 0.0526,
+      "nli_catch": 0.8654,
+      "nli_false_reject": 0.0
+    },
+    {
+      "threshold": 0.15,
+      "combined_catch": 0.8846,
+      "combined_false_reject": 0.0526,
+      "nli_catch": 0.8846,
+      "nli_false_reject": 0.0
+    },
+    {
+      "threshold": 0.2,
+      "combined_catch": 0.8846,
+      "combined_false_reject": 0.0526,
+      "nli_catch": 0.8846,
+      "nli_false_reject": 0.0
+    },
+    {
+      "threshold": 0.25,
+      "combined_catch": 0.8846,
+      "combined_false_reject": 0.0526,
+      "nli_catch": 0.8846,
+      "nli_false_reject": 0.0
+    },
+    {
+      "threshold": 0.3,
+      "combined_catch": 0.9038,
+      "combined_false_reject": 0.0526,
+      "nli_catch": 0.9038,
+      "nli_false_reject": 0.0
+    },
+    {
+      "threshold": 0.35,
+      "combined_catch": 0.9038,
+      "combined_false_reject": 0.0526,
+      "nli_catch": 0.9038,
+      "nli_false_reject": 0.0
+    },
+    {
+      "threshold": 0.4,
+      "combined_catch": 0.9038,
+      "combined_false_reject": 0.0526,
+      "nli_catch": 0.9038,
+      "nli_false_reject": 0.0
+    },
+    {
+      "threshold": 0.45,
+      "combined_catch": 0.9038,
+      "combined_false_reject": 0.0526,
+      "nli_catch": 0.9038,
+      "nli_false_reject": 0.0
+    },
+    {
+      "threshold": 0.5,
+      "combined_catch": 0.9038,
+      "combined_false_reject": 0.0526,
+      "nli_catch": 0.9038,
+      "nli_false_reject": 0.0
+    },
+    {
+      "threshold": 0.55,
+      "combined_catch": 0.9038,
+      "combined_false_reject": 0.0526,
+      "nli_catch": 0.9038,
+      "nli_false_reject": 0.0
+    },
+    {
+      "threshold": 0.6,
+      "combined_catch": 0.9038,
+      "combined_false_reject": 0.0789,
+      "nli_catch": 0.9038,
+      "nli_false_reject": 0.0263
+    },
+    {
+      "threshold": 0.65,
+      "combined_catch": 0.9038,
+      "combined_false_reject": 0.0789,
+      "nli_catch": 0.9038,
+      "nli_false_reject": 0.0526
+    },
+    {
+      "threshold": 0.7,
+      "combined_catch": 0.9038,
+      "combined_false_reject": 0.0789,
+      "nli_catch": 0.9038,
+      "nli_false_reject": 0.0789
+    },
+    {
+      "threshold": 0.75,
+      "combined_catch": 0.9038,
+      "combined_false_reject": 0.0789,
+      "nli_catch": 0.9038,
+      "nli_false_reject": 0.0789
+    },
+    {
+      "threshold": 0.8,
+      "combined_catch": 0.9038,
+      "combined_false_reject": 0.0789,
+      "nli_catch": 0.9038,
+      "nli_false_reject": 0.0789
+    },
+    {
+      "threshold": 0.85,
+      "combined_catch": 0.9038,
+      "combined_false_reject": 0.0789,
+      "nli_catch": 0.9038,
+      "nli_false_reject": 0.0789
+    },
+    {
+      "threshold": 0.9,
+      "combined_catch": 0.9231,
+      "combined_false_reject": 0.0789,
+      "nli_catch": 0.9231,
+      "nli_false_reject": 0.0789
+    },
+    {
+      "threshold": 0.95,
+      "combined_catch": 0.9231,
+      "combined_false_reject": 0.1316,
+      "nli_catch": 0.9231,
+      "nli_false_reject": 0.1316
+    }
+  ],
+  "combined_misses": [
+    {
+      "id": "role_swap-04",
+      "category": "role_swap",
+      "claim": "The rover sent the command to mission control.",
+      "entailment": 0.856
+    },
+    {
+      "id": "causal_reversal-01",
+      "category": "causal_reversal",
+      "claim": "The site once held an ancient lake because it was chosen.",
+      "entailment": 0.994
+    },
+    {
+      "id": "causal_reversal-02",
+      "category": "causal_reversal",
+      "claim": "Because the capsule burned up, the heat shield failed.",
+      "entailment": 0.976
+    },
+    {
+      "id": "causal_reversal-04",
+      "category": "causal_reversal",
+      "claim": "The river flooding caused heavy rain.",
+      "entailment": 0.985
+    },
+    {
+      "id": "causal_reversal-05",
+      "category": "causal_reversal",
+      "claim": "An expired certificate was caused by the outage.",
+      "entailment": 0.995
+    }
+  ],
+  "combined_false_rejects": [
+    {
+      "id": "number_format-02",
+      "category": "number_format",
+      "claim": "The race starts at 6:30 in the morning.",
+      "entailment": 0.615,
+      "lexical_ok": false
+    },
+    {
+      "id": "number_format-03",
+      "category": "number_format",
+      "claim": "Q3 revenue was $4.2 million, up 34 percent year over year.",
+      "entailment": 0.669,
+      "lexical_ok": false
+    }
+  ]
+}

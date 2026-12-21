@@ -56,3 +56,27 @@ def test_bm25_handles_empty_pool():
 def test_index_text_combines_title_transcript_and_ocr():
     assert t.index_text({"title": "T", "text_context": "spoken", "ocr_text": "on screen"}) == "T . spoken . on screen"
     assert t.index_text({}) == ""
+
+
+def test_spelled_out_numbers_become_digits():
+    assert t.spelled_numbers("It takes about ninety seconds") == {"90"}
+    assert t.spelled_numbers("thirty-four and forty three") == {"34", "43"}
+    assert t.spelled_numbers("three hundred and thirty metres") == {"330"}
+    assert t.spelled_numbers("one million two hundred thousand") == {"1200000"}
+    assert t.spelled_numbers("zero calories, six lanes, a hundred people") == {"0", "6", "100"}
+
+
+def test_a_lone_one_is_a_pronoun_not_a_number_but_one_hundred_is():
+    assert t.spelled_numbers("the one who knew, one by one") == set()
+    assert t.spelled_numbers("one hundred") == {"100"}
+
+
+def test_separate_number_words_do_not_merge_into_one_number():
+    assert t.spelled_numbers("two three") == {"2", "3"}
+    assert t.spelled_numbers("twenty twenty four") == {"20", "24"}
+
+
+def test_comparable_numbers_put_digits_percent_and_words_in_one_form():
+    assert t.comparable_numbers("revenue up 34% to $4,200") == {"34", "4200"}
+    assert t.comparable_numbers("up thirty-four percent") == {"34"}
+    assert t.comparable_numbers("at 3:45") == {"3:45"}

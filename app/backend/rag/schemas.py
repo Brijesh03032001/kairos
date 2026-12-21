@@ -18,9 +18,12 @@ class AskRequest(BaseModel):
         default="auto",
         description="auto = Claude if configured else extractive; extractive never calls an LLM",
     )
-    verify: Literal["standard", "strict"] = Field(
+    verify: Literal["standard", "nli", "strict"] = Field(
         default="standard",
-        description="strict adds a second-pass LLM entailment check and fails closed if it is unavailable",
+        description=(
+            "standard = deterministic checks; nli adds a local entailment model and fails closed if it is "
+            "unavailable; strict adds a second-pass LLM judge (and the NLI model when available), failing closed"
+        ),
     )
     min_confidence: Optional[float] = Field(
         default=None, ge=0.0, le=1.0, description="Override the abstention threshold for this request"
@@ -54,6 +57,10 @@ class AnswerSentence(BaseModel):
     supported: bool = True
     support: float = 1.0
     issues: List[str] = []
+    # Present only when the NLI check ran on this sentence.
+    entailment: Optional[float] = None
+    contradiction: Optional[float] = None
+    support_span: Optional[str] = None
 
 
 class AskResponse(BaseModel):

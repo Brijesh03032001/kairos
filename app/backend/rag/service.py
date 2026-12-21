@@ -17,6 +17,7 @@ import logging
 import time
 from typing import Callable, Optional
 
+from .entailment import EntailmentChecker, entail_threshold
 from .generation import (
     ANSWER_SCHEMA,
     CANARY,
@@ -137,11 +138,13 @@ class AskService:
         *,
         llm: Optional[LLMClient] = None,
         judge_llm: Optional[LLMClient] = None,
+        entailment: Optional[EntailmentChecker] = None,
         config: Optional[RetrievalConfig] = None,
     ):
         self.retriever_factory = retriever_factory
         self.llm = llm
         self.judge_llm = judge_llm or llm
+        self.entailment = entailment
         self.config = config or RetrievalConfig()
 
     # ------------------------------------------------------------------ #
@@ -191,9 +194,13 @@ class AskService:
         llm_info: Optional[dict] = None
         drafts: Optional[list[SentenceDraft]] = None
         report: Optional[VerificationReport] = None
+        rejected_model_sentences: list[dict] = []  # what verification removed before we fell back
+        attempted = {"nli_used": False, "judge_used": False}  # checks that ran on a draft we then rejected
         answer_mode = "extractive"
         judge = make_llm_judge(self.judge_llm) if (req.verify == "strict" and self.judge_llm) else None
         strict = req.verify == "strict"
+        # nli: the local entailment model is mandatory (fail closed). strict: used when available.
+        entailment = self.entailment if req.verify in ("nli", "strict") else None
 
         wants_llm = req.mode in ("auto", "generative")
         if wants_llm and self.llm is None and req.mode == "generative":
@@ -235,12 +242,18 @@ class AskService:
                         d.text = o.text
         if drafts:
             t0 = time.perf_counter()
-            report = verify_answer(drafts, by_id, judge=judge, strict=strict)
+            report = verify_answer(
+                drafts, by_id, judge=judge, strict=strict, entailment=entailment,
+                require_entailment=req.verify == "nli", entail_threshold=entail_threshold(),
+            )
             timings["verify"] = round((time.perf_counter() - t0) * 1000, 1)
             if report.kept:
                 answer_mode = "generative"
             else:
-                fallback_reason, drafts, report = "verification_failed", None, None
+                nli_down = any("nli_unavailable" in v.issues for v in report.verdicts)
+                rejected_model_sentences = [{"text": v.text, "issues": v.issues} for v in report.removed]
+                attempted = {"nli_used": report.nli_used, "judge_used": report.judge_used}
+                fallback_reason, drafts, report = ("nli_unavailable" if nli_down else "verification_failed"), None, None
 
         if report is None:
             drafts = extractive_answer(
@@ -257,7 +270,9 @@ class AskService:
                 return self._abstain(request_id, guard, evidence, ev_stats, meta, "evidence_insufficient", timings, t_start, llm_info)
 
         kept = [v.as_dict() for v in report.kept]
-        removed = [{"text": v.text, "issues": v.issues} for v in report.removed]
+        # Sentences the model wrote that verification removed stay visible even when the whole draft was
+        # rejected and replaced by the extractive answer: the user can see what was caught, and why.
+        removed = rejected_model_sentences + [{"text": v.text, "issues": v.issues} for v in report.removed]
         return self._response(
             request_id, guard.text, _answer_text(kept), answer_mode, kept, evidence, llm_info,
             guard=guard, retrieval_meta=meta, ev_stats=ev_stats, timings=timings, t_start=t_start,
@@ -267,8 +282,11 @@ class AskService:
                 "faithfulness": report.faithfulness,
                 "citation_validity": report.citation_validity,
                 "removed": removed,
-                "judge_used": report.judge_used,
-                "verification": "strict" if strict else "standard",
+                "judge_used": report.judge_used or attempted["judge_used"],
+                "nli_used": report.nli_used or attempted["nli_used"],
+                # What the *displayed* answer went through: an extractive fallback is verbatim quotes only.
+                "verification": req.verify if answer_mode == "generative" else "standard",
+                "requested_verification": req.verify,
             },
         )
 
@@ -293,7 +311,9 @@ class AskService:
             "citation_validity": None,
             "removed": [],
             "judge_used": False,
+            "nli_used": False,
             "verification": None,
+            "requested_verification": None,
         }
         logger.info(
             "ask request_id=%s mode=%s verdict=%s top_conf=%s q_hash=%s ms=%s",

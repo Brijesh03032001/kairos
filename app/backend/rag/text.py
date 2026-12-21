@@ -98,6 +98,75 @@ def numbers_in(text: str) -> set[str]:
     return found
 
 
+_UNIT_WORDS = {
+    w: i
+    for i, w in enumerate(
+        "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen "
+        "fifteen sixteen seventeen eighteen nineteen".split()
+    )
+}
+_TENS_WORDS = {w: 10 * i for i, w in enumerate("_ _ twenty thirty forty fifty sixty seventy eighty ninety".split()) if w != "_"}
+_SCALE_WORDS = {"thousand": 10**3, "million": 10**6, "billion": 10**9}
+
+
+def spelled_numbers(text: str) -> set[str]:
+    """Numbers written as words ('thirty-four', 'three hundred and thirty', 'six') as canonical digit strings.
+
+    A lone "one" is ignored: it is far more often a pronoun ("the one who") than a quantity.
+    ASR transcripts spell numbers out ("ninety seconds") while on-screen text and answers use digits,
+    so number checks must compare both forms or they reject faithful sentences and miss "six" vs "eight".
+    """
+    words = re.findall(r"[a-z]+", unicodedata.normalize("NFKC", text or "").lower())
+    found: set[str] = set()
+    total = current = 0  # total: finished thousand/million groups; current: the group being built
+    last: str | None = None  # kind of the previous number word: unit | tens | hundred | scale
+    run: list[str] = []
+
+    def flush() -> None:
+        nonlocal total, current, last
+        if run and run != ["one"]:
+            found.add(str(total + current))
+        total = current = 0
+        last = None
+        run.clear()
+
+    for index, word in enumerate(words):
+        following = words[index + 1] if index + 1 < len(words) else ""
+        if word in _UNIT_WORDS:
+            value = _UNIT_WORDS[word]
+            if last == "unit" or (last == "tens" and value >= 10) or (last == "tens" and value == 0):
+                flush()
+            current += value
+            last = "unit"
+        elif word in _TENS_WORDS:
+            if last in ("unit", "tens"):
+                flush()
+            current += _TENS_WORDS[word]
+            last = "tens"
+        elif word == "hundred":
+            if last == "tens":
+                flush()
+            current = max(current, 1) * 100
+            last = "hundred"
+        elif word in _SCALE_WORDS:
+            total += max(current, 1) * _SCALE_WORDS[word]
+            current = 0
+            last = "scale"
+        elif word == "and" and last in ("hundred", "scale") and (following in _UNIT_WORDS or following in _TENS_WORDS):
+            continue  # "three hundred AND thirty": the connective belongs to the number
+        else:
+            flush()
+            continue
+        run.append(word)
+    flush()
+    return found
+
+
+def comparable_numbers(text: str) -> set[str]:
+    """Digit and spelled-out numbers in one comparable form ('34%' == '34', 'six' == '6')."""
+    return {n[:-1] if n.endswith("%") else n for n in numbers_in(text)} | spelled_numbers(text)
+
+
 def format_timestamp(seconds: float) -> str:
     """'m:ss' (or 'h:mm:ss' past an hour)."""
     seconds = max(0, int(seconds))

@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 
 from . import demo
 from .embeddings import EMBEDDING_CATALOG, get_semantic_embedder, semantic_status
+from .entailment import EntailmentChecker, entailment_status, get_entailment_checker
 from .generation import AnthropicLLM, LLMClient, get_llm
 from .guardrails import GUARDRAIL_POLICY, check_query
 from .media import pretty_time, source_link, thumbnail_url
@@ -34,6 +35,7 @@ class Runtime:
         self.llm: Any = _UNSET
         self.semantic: Any = _UNSET
         self.reranker: Any = _UNSET
+        self.entailment: Any = _UNSET
         self.config = RetrievalConfig()
         self._demo_store: Optional[Store] = None
         self._lock = threading.Lock()
@@ -52,6 +54,11 @@ class Runtime:
         if self.reranker is _UNSET:
             self.reranker = get_reranker()
         return self.reranker
+
+    def get_entailment(self) -> Optional[EntailmentChecker]:
+        if self.entailment is _UNSET:
+            self.entailment = get_entailment_checker()
+        return self.entailment
 
     def get_store(self) -> Store:
         if self.store is not None:
@@ -86,7 +93,9 @@ def _request_id(request: Request) -> str:
 @router.post("/ask", response_model=AskResponse, dependencies=[Depends(rate_limited("ask", "20/min"))])
 def ask(req: AskRequest, request: Request):
     """Grounded question answering over indexed videos (citations, verification, abstention)."""
-    service = AskService(runtime.make_retriever, llm=runtime.get_llm(), config=runtime.config)
+    service = AskService(
+        runtime.make_retriever, llm=runtime.get_llm(), entailment=runtime.get_entailment(), config=runtime.config
+    )
     try:
         return service.ask(req, _request_id(request))
     except RetrievalUnavailable:
@@ -166,8 +175,10 @@ def pipeline_info():
             "endpoint": getattr(llm, "host", None),
             "modes": ["auto", "generative", "extractive"],
             "structured_output": True,
-            "verification": ["citation", "verbatim quote", "lexical support", "numbers", "entities", "second-pass LLM judge (strict)"],
+            "verification": ["citation", "verbatim quote", "lexical support", "numbers", "entities", "local NLI entailment (nli)", "second-pass LLM judge (strict)"],
+            "verify_modes": ["standard", "nli", "strict"],
             "extractive_fallback": True,
         },
+        "verification": {"nli": entailment_status(runtime.get_entailment())},
         "guardrails": GUARDRAIL_POLICY,
     }

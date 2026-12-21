@@ -150,3 +150,25 @@ def test_llm_judge_maps_indexed_verdicts_and_treats_missing_as_unknown():
     out = make_llm_judge(fake)([{"claim": "a", "evidence": "x"}, {"claim": "b", "evidence": "y"}, {"claim": "c", "evidence": "z"}])
     assert out == [None, True, None]
     assert '"index": 0' in fake.user and '"claim": "a"' in fake.user
+
+
+# ----- numbers written as words ------------------------------------------------------------------
+
+
+def test_a_digit_claim_matches_a_spelled_out_number_in_the_evidence():
+    evidence = "It takes about ninety seconds to bake the pizza."
+    d = SentenceDraft("It takes about 90 seconds to bake the pizza.", ["M1"], evidence)
+    assert verify_answer([d], {"M1": ev(transcript=evidence, ocr="")}).verdicts[0].supported
+
+
+def test_a_spelled_out_wrong_number_is_caught_like_a_wrong_digit():
+    evidence = "The bridge carries six lanes of traffic."
+    d = SentenceDraft("The bridge carries eight lanes of traffic.", ["M1"], evidence)
+    v = verify_answer([d], {"M1": ev(transcript=evidence, ocr="")}).verdicts[0]
+    assert not v.supported and "numeric_mismatch" in v.issues
+
+
+def test_percent_sign_and_percent_word_are_the_same_number():
+    evidence = "Revenue grew 34% over last year."
+    d = SentenceDraft("Revenue grew 34 percent over last year.", ["M1"], evidence)
+    assert verify_answer([d], {"M1": ev(transcript=evidence, ocr="")}).verdicts[0].supported

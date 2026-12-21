@@ -9,12 +9,15 @@ the evidence moments it cites, using signals that do not depend on the model tha
     lexical support share of the claim's content words found in evidence  (hard)
     numbers         every number in the claim appears in the evidence     (hard)
     entities        every mid-sentence capitalised word appears in it     (hard)
+    nli             optional local entailment model: does the evidence *imply* the claim?  (hard)
     judge           optional second-pass LLM entailment check, fail-closed   (hard)
 
 Limits, stated plainly: the deterministic checks catch fabricated citations/quotes/numbers/
 names and off-topic statements; they cannot catch a sentence that reuses the right words
-with the wrong relationship (negation, causality, who-did-what). The optional LLM judge
-narrows that gap; neither replaces human review for high-stakes use.
+with the wrong relationship (negation, causality, who-did-what). The local NLI model reads
+the relationship and the optional LLM judge narrows the gap further; each is measured on
+evals/data/entailment_challenge.jsonl (``python -m evals.verifier_eval``), and none of them
+replaces human review for high-stakes use.
 """
 
 from __future__ import annotations
@@ -24,9 +27,10 @@ import re
 from dataclasses import dataclass, field
 from typing import Callable, Optional
 
+from .entailment import DEFAULT_ENTAIL_THRESHOLD, EntailmentChecker
 from .generation import LLMClient
 from .models import EvidenceItem, SentenceDraft
-from .text import numbers_in, quote_coverage, tokenize
+from .text import comparable_numbers, quote_coverage, tokenize
 
 HARD_ISSUES = frozenset(
     {
@@ -39,6 +43,9 @@ HARD_ISSUES = frozenset(
         "unsupported_entity",
         "judge_unsupported",
         "judge_unavailable",
+        "nli_not_entailed",
+        "nli_contradicted",
+        "nli_unavailable",
     }
 )
 
@@ -55,9 +62,13 @@ class SentenceVerdict:
     supported: bool
     support: float
     issues: list = field(default_factory=list)
+    # Filled only when the NLI check ran on this sentence.
+    entailment: Optional[float] = None
+    contradiction: Optional[float] = None
+    support_span: str = ""
 
     def as_dict(self) -> dict:
-        return {
+        out = {
             "text": self.text,
             "cites": self.cites,
             "quote": self.quote,
@@ -65,6 +76,11 @@ class SentenceVerdict:
             "support": round(self.support, 3),
             "issues": self.issues,
         }
+        if self.entailment is not None:
+            out["entailment"] = round(self.entailment, 3)
+            out["contradiction"] = round(self.contradiction or 0.0, 3)
+            out["support_span"] = self.support_span
+        return out
 
 
 @dataclass
@@ -74,6 +90,7 @@ class VerificationReport:
     citation_validity: float
     verdict: str  # grounded | partially_grounded | ungrounded | empty
     judge_used: bool = False
+    nli_used: bool = False
 
     @property
     def kept(self) -> list:
@@ -139,8 +156,8 @@ def _verify_sentence(draft: SentenceDraft, evidence: dict[str, EvidenceItem], mi
             if coverage < min_coverage:
                 issues.append("low_support")
 
-            allowed_numbers = numbers_in(cited_text) | {evidence[c].timestamp for c in valid} | {str(int(evidence[c].time)) for c in valid}
-            if numbers_in(claim) - allowed_numbers:
+            allowed_numbers = comparable_numbers(cited_text) | {evidence[c].timestamp for c in valid} | {str(int(evidence[c].time)) for c in valid}
+            if comparable_numbers(claim) - allowed_numbers:
                 issues.append("numeric_mismatch")
 
             if _unsupported_names(claim, cited_text):
@@ -152,6 +169,73 @@ def _verify_sentence(draft: SentenceDraft, evidence: dict[str, EvidenceItem], mi
     return SentenceVerdict(draft.text, list(valid) or list(draft.cites), draft.quote, supported, support, issues)
 
 
+def nli_premise(item: EvidenceItem) -> str:
+    """The premise the entailment model reads for one moment.
+
+    The title is context for the speech ("Mars Rover Landing Explained. Touchdown is confirmed..."),
+    so the two share a line and a claim may use the title's subject. On-screen text is a separate line
+    so no window straddles speech and slide text.
+    """
+    speech = ". ".join(p for p in (item.title.strip().rstrip("."), item.usable_transcript) if p)
+    return "\n".join(p for p in (speech, item.usable_ocr) if p)
+
+
+# A confident entailment verdict may overrule the word-overlap shortfall ("baking" vs "bake", "%" vs
+# "percent", "YOY" vs "year over year"): paraphrase is exactly where bag-of-words is weakest and NLI
+# strongest. It never overrules a citation, quote, number or name check.
+WAIVE_LOW_SUPPORT_ABOVE = 0.9
+
+
+def _apply_entailment(
+    drafts: list[SentenceDraft],
+    verdicts: list[SentenceVerdict],
+    evidence: dict[str, EvidenceItem],
+    checker: Optional[EntailmentChecker],
+    *,
+    required: bool,
+    threshold: float,
+) -> bool:
+    """Run the NLI check on the sentences that survived the lexical checks; True if it ran.
+
+    Template sentences are skipped: their only claim is a verbatim quote, which is entailed by
+    construction. A sentence whose *only* lexical failure is ``low_support`` is scored too, so a
+    confident NLI verdict can rescue a faithful paraphrase. If the check cannot run, it is skipped
+    (``required=False``) or fails closed.
+    """
+
+    def hard(v: SentenceVerdict) -> set[str]:
+        return set(v.issues) & HARD_ISSUES
+
+    pending = [(d, v) for d, v in zip(drafts, verdicts) if not d.template and (v.supported or hard(v) == {"low_support"})]
+    if not pending:
+        return False
+    scores = None
+    if checker is not None:
+        pairs = [
+            ("\n".join(nli_premise(evidence[c]) for c in v.cites if c in evidence), v.text) for _, v in pending
+        ]
+        try:
+            scores = checker.score(pairs)
+        except Exception:  # noqa: BLE001 - a broken checker must not look like a pass
+            scores = None
+    if scores is None:
+        if required:
+            for _, v in pending:
+                v.issues.append("nli_unavailable")
+                v.supported = False
+        return False
+    for (_, v), score in zip(pending, scores):
+        v.entailment, v.contradiction, v.support_span = score.entailment, score.contradiction, score.support
+        if score.entailment < threshold:
+            # "contradicted" is the stronger statement: the evidence points the other way.
+            v.issues.append("nli_contradicted" if score.contradiction >= max(0.5, score.entailment) else "nli_not_entailed")
+            v.supported = False
+        elif "low_support" in v.issues and score.entailment >= max(threshold, WAIVE_LOW_SUPPORT_ABOVE):
+            v.issues = [i for i in v.issues if i != "low_support"] + ["low_support_waived_by_nli"]
+            v.supported = not hard(v)
+    return True
+
+
 def verify_answer(
     drafts: list[SentenceDraft],
     evidence: dict[str, EvidenceItem],
@@ -159,9 +243,23 @@ def verify_answer(
     min_coverage: float = 0.6,
     judge: Optional[Judge] = None,
     strict: bool = False,
+    entailment: Optional[EntailmentChecker] = None,
+    require_entailment: bool = False,
+    entail_threshold: float = DEFAULT_ENTAIL_THRESHOLD,
 ) -> VerificationReport:
-    """Verify every sentence; `strict=True` makes the judge mandatory (fail closed)."""
+    """Verify every sentence.
+
+    ``strict=True`` makes the LLM judge mandatory (fail closed). ``entailment`` adds the local NLI
+    check after the lexical checks and before the judge (cheap first, so fewer judge calls);
+    ``require_entailment=True`` makes it mandatory too.
+    """
     verdicts = [_verify_sentence(d, evidence, min_coverage) for d in drafts]
+
+    nli_used = False
+    if entailment is not None or require_entailment:
+        nli_used = _apply_entailment(
+            drafts, verdicts, evidence, entailment, required=require_entailment, threshold=entail_threshold
+        )
 
     judge_used = False
     if strict:
@@ -204,6 +302,7 @@ def verify_answer(
         citation_validity=round(len(valid_cites) / len(cites), 3) if cites else (1.0 if total == 0 else 0.0),
         verdict=verdict,
         judge_used=judge_used,
+        nli_used=nli_used,
     )
 
 
