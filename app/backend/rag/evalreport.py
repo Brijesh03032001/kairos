@@ -61,7 +61,7 @@ def _verifier(report: Optional[dict]) -> Optional[dict]:
         "overall": report.get("overall"),
         "auroc": report.get("auroc"),
         "categories": categories,
-        "calibration": _pick(report.get("calibration"), "chosen_on", "threshold", "test_items", "test_at_chosen"),
+        "calibration": _pick(report.get("calibration"), "chosen_on", "threshold", "test_items", "test_at_chosen", "test_at_default"),
         "known_gaps": [
             {"category": c["category"], "caught": c["rate"]}
             for c in categories

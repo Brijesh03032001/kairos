@@ -21,12 +21,12 @@ Protocol notes, because small evals are easy to over-read:
   with the claim). That is what a competent generator provides, and it isolates the content checks.
 * The NLI threshold is chosen on the ``dev`` half of every category and reported on the ``test`` half
   (alternating items), so the headline number is not tuned on the items it is scored on.
-* 80 hand-written items from the system's author: use the intervals, not the point estimates, and treat
+* 90 hand-written items from the system's author (52 unfaithful, 38 faithful): use the intervals, not the point estimates, and treat
   the result as a regression signal and a comparison between verifiers, not a claim about real-world rates.
 
     python -m evals.verifier_eval                                   # default model
     python -m evals.verifier_eval --model cross-encoder/nli-deberta-v3-xsmall MoritzLaurer/DeBERTa-v3-xsmall-mnli-fever-anli-ling-binary
-    python -m evals.verifier_eval --output evals/baselines/verifier.json --markdown evals/baselines/verifier.md
+    python -m evals.verifier_eval --output evals/baselines/verifier_nli.json --markdown evals/baselines/verifier_nli.md
 """
 
 from __future__ import annotations

@@ -29,6 +29,8 @@ def test_hallucination_section_keeps_the_intervals_and_names_the_known_gap(clien
     assert {"lo", "hi", "k", "n"} <= set(nli["catch_rate"])
     assert any(g["category"] == "causal_reversal" for g in h["known_gaps"])  # reported, not hidden
     assert any(c["category"] == "paraphrase" for c in h["categories"])
+    # the threshold was chosen on the development half and reported on the held-out half
+    assert h["calibration"]["chosen_on"].startswith("dev") and h["calibration"]["test_at_chosen"]["nli"]["catch_rate"]["n"] > 0
 
 
 def test_answer_layer_section_has_calibration_and_ablation(client):
