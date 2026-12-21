@@ -1,29 +1,27 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useCallback, useState } from "react";
 import {
   Ban,
-  CheckCircle2,
+  Check,
   ChevronDown,
-  CircleDot,
+  Copy,
+  Flag,
+  History,
   Info,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
   TextQuote,
+  ThumbsDown,
+  ThumbsUp,
+  Undo2,
   XCircle,
 } from "lucide-react";
-import type { AskResponse } from "../lib/types";
-import { Card, Pill, cn } from "./ui";
-
-const SIGNAL_NAME: Record<string, string> = {
-  visual: "image similarity",
-  transcript: "speech similarity",
-  ocr: "on-screen-text similarity",
-  fused: "fused CLIP similarity",
-  semantic: "semantic text similarity",
-  lexical: "keywords (BM25)",
-};
+import { ApiError, sendFeedback } from "../lib/api";
+import type { AnswerSentence, AskResponse, FeedbackReason } from "../lib/types";
+import { PipelineTrace } from "./PipelineTrace";
+import { Card, Pill, Spinner, cn, pct } from "./ui";
 
 const ISSUE_TEXT: Record<string, string> = {
   no_citation: "had no citation",
@@ -33,6 +31,9 @@ const ISSUE_TEXT: Record<string, string> = {
   low_support: "used words the cited moment doesn't support",
   numeric_mismatch: "contained a number that isn't in the evidence",
   unsupported_entity: "named something the evidence never mentions",
+  nli_not_entailed: "was not entailed by the evidence (local NLI check)",
+  nli_contradicted: "was contradicted by the evidence (local NLI check)",
+  nli_unavailable: "could not be checked by the NLI model",
   judge_unsupported: "was rejected by the second-pass fact-check",
   judge_unavailable: "couldn't be fact-checked (strict mode fails closed)",
 };
@@ -65,23 +66,227 @@ function abstainCopy(reason: string | null | undefined): string {
   }
 }
 
+const FEEDBACK_REASONS: Record<FeedbackReason, string> = {
+  wrong_answer: "The answer is wrong",
+  missing_or_wrong_citation: "Wrong or missing citation",
+  should_have_answered: "It should have answered",
+  should_have_abstained: "It should have said it doesn't know",
+  blocked_wrongly: "Blocked by mistake",
+  unsafe_or_leaky: "Unsafe or leaked something",
+  other: "Something else",
+};
+
+function reasonsFor(mode: AskResponse["answer_mode"]): FeedbackReason[] {
+  if (mode === "refused") return ["blocked_wrongly", "other"];
+  if (mode === "abstained") return ["should_have_answered", "other"];
+  return ["wrong_answer", "missing_or_wrong_citation", "should_have_abstained", "unsafe_or_leaky", "other"];
+}
+
+/** For each cited moment, the pieces of its own text that the answer relied on, so the evidence card can mark them. */
+export function supportSpansByCitation(data: AskResponse): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const s of data.sentences) {
+    for (const cite of s.cites) {
+      const spans = (out[cite] ??= []);
+      for (const span of [s.quote, s.support_span]) if (span && !spans.includes(span)) spans.push(span);
+    }
+  }
+  return out;
+}
+
+function citationText(data: AskResponse): string {
+  const lines = data.sentences.map((s) => `${s.text} ${s.cites.map((c) => `[${c}]`).join("")}`.trim());
+  const used = data.citations.filter((c) => c.used);
+  const sources = used.map((c) => `[${c.id}] ${c.title} at ${c.timestamp} (${c.source_url})`);
+  return [lines.join(" "), sources.length ? `\nSources:\n${sources.join("\n")}` : ""].join("\n").trim();
+}
+
+function CopyButton({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  const copy = useCallback(async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1600);
+    } catch {
+      /* clipboard blocked: nothing useful to do */
+    }
+  }, [text]);
+  return (
+    <button
+      type="button"
+      onClick={copy}
+      className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-medium text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
+      aria-label="Copy the answer with its sources"
+    >
+      {copied ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} />}
+      {copied ? "Copied" : "Copy with sources"}
+    </button>
+  );
+}
+
+function SentenceProof({ s, mode }: { s: AnswerSentence; mode: AskResponse["answer_mode"] }) {
+  const [open, setOpen] = useState(false);
+  const entailed = typeof s.entailment === "number";
+  const waived = s.issues.includes("low_support_waived_by_nli");
+  const hasBody = Boolean(s.quote) || Boolean(s.support_span);
+  return (
+    <div className="mt-1.5">
+      <button
+        type="button"
+        onClick={() => hasBody && setOpen((v) => !v)}
+        aria-expanded={hasBody ? open : undefined}
+        className={cn("group inline-flex items-center gap-2 text-[11px] text-zinc-500", hasBody ? "cursor-pointer hover:text-zinc-300" : "cursor-default")}
+      >
+        <Check size={12} className="text-emerald-400" />
+        <span>{entailed ? "Entailed by the video" : mode === "generative" ? "Quote found in the video" : "Verbatim from the video"}</span>
+        <span className="flex items-center gap-1.5" title={entailed ? "Probability that the cited text implies this sentence (local NLI model)" : "Share of this sentence's content words found in the cited moment"}>
+          <span className="h-1 w-10 overflow-hidden rounded-full bg-zinc-800">
+            <span className="block h-full rounded-full bg-emerald-400/80" style={{ width: `${Math.round(((entailed ? s.entailment : s.support) ?? 0) * 100)}%` }} />
+          </span>
+          <span className="tabular-nums text-zinc-400">{pct(entailed ? s.entailment : s.support)}</span>
+        </span>
+        {waived && <span className="rounded bg-sky-500/10 px-1.5 py-0.5 text-[10px] text-sky-300">paraphrase confirmed by NLI</span>}
+        {hasBody && <ChevronDown size={12} className={cn("transition-transform", open && "rotate-180")} />}
+      </button>
+      {open && hasBody && (
+        <blockquote className="mt-1.5 animate-fade-in space-y-1 border-l-2 border-amber-400/40 pl-3 text-xs leading-relaxed text-zinc-400">
+          {s.quote && <p className="italic">“{s.quote}”</p>}
+          {s.support_span && s.support_span.trim() !== s.quote?.trim() && (
+            <p className="text-zinc-500">
+              <span className="not-italic text-zinc-600">Best-matching passage: </span>
+              {s.support_span}
+            </p>
+          )}
+        </blockquote>
+      )}
+    </div>
+  );
+}
+
+type FeedbackState = { rating: "up" | "down" | null; reason: FeedbackReason | null; comment: string; status: "idle" | "sending" | "sent" | "error"; error: string | null };
+
+function FeedbackBar({ data }: { data: AskResponse }) {
+  const [fb, setFb] = useState<FeedbackState>({ rating: null, reason: null, comment: "", status: "idle", error: null });
+
+  const submit = async (rating: "up" | "down", reason: FeedbackReason | null, comment: string) => {
+    setFb((f) => ({ ...f, rating, status: "sending", error: null }));
+    try {
+      await sendFeedback(data.request_id, rating, reason ?? undefined, comment.trim() || undefined);
+      setFb((f) => ({ ...f, status: "sent" }));
+    } catch (e) {
+      setFb((f) => ({ ...f, status: "error", error: e instanceof ApiError ? e.message : "Couldn't save that. Please try again." }));
+    }
+  };
+
+  const thumb = (rating: "up" | "down") => {
+    const active = fb.rating === rating;
+    const Icon = rating === "up" ? ThumbsUp : ThumbsDown;
+    return (
+      <button
+        type="button"
+        aria-pressed={active}
+        onClick={() => (rating === "up" ? void submit("up", null, "") : setFb((f) => ({ ...f, rating: "down", status: "idle", error: null })))}
+        disabled={fb.status === "sending"}
+        className={cn(
+          "inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors disabled:opacity-60",
+          active
+            ? rating === "up"
+              ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-300"
+              : "border-rose-500/50 bg-rose-500/10 text-rose-300"
+            : "border-zinc-800 text-zinc-400 hover:border-zinc-600 hover:text-zinc-100",
+        )}
+      >
+        <Icon size={13} /> {rating === "up" ? "Helpful" : "Not right"}
+      </button>
+    );
+  };
+
+  return (
+    <div className="border-t border-zinc-800/80 px-5 py-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs text-zinc-500">Was this {data.answer_mode === "refused" || data.answer_mode === "abstained" ? "response" : "answer"} right?</span>
+        {thumb("up")}
+        {thumb("down")}
+        {fb.status === "sending" && <Spinner size={13} className="text-zinc-500" />}
+        {fb.status === "sent" && (
+          <span className="inline-flex items-center gap-1.5 text-xs text-emerald-300" role="status">
+            <Check size={13} /> Thanks, saved as a candidate for the eval set (a person reviews it before it counts).
+          </span>
+        )}
+        {fb.status === "error" && (
+          <span className="text-xs text-rose-300" role="alert">
+            {fb.error}
+          </span>
+        )}
+      </div>
+
+      {fb.rating === "down" && fb.status !== "sent" && (
+        <div className="mt-3 animate-fade-in space-y-3">
+          <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="What went wrong?">
+            {reasonsFor(data.answer_mode).map((r) => (
+              <button
+                key={r}
+                type="button"
+                role="radio"
+                aria-checked={fb.reason === r}
+                onClick={() => setFb((f) => ({ ...f, reason: r }))}
+                className={cn(
+                  "rounded-full border px-3 py-1 text-xs transition-colors",
+                  fb.reason === r ? "border-amber-400/60 bg-amber-400/10 text-amber-200" : "border-zinc-800 text-zinc-400 hover:border-zinc-600 hover:text-zinc-200",
+                )}
+              >
+                {FEEDBACK_REASONS[r]}
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <input
+              value={fb.comment}
+              onChange={(e) => setFb((f) => ({ ...f, comment: e.target.value }))}
+              maxLength={300}
+              placeholder="Anything else? (optional, personal details are redacted before saving)"
+              aria-label="Optional comment"
+              className="min-w-0 flex-1 rounded-lg border border-zinc-800 bg-zinc-950/60 px-3 py-2 text-xs text-zinc-200 placeholder:text-zinc-600 focus:border-amber-400/50 focus:outline-none"
+            />
+            <button
+              type="button"
+              disabled={!fb.reason || fb.status === "sending"}
+              onClick={() => void submit("down", fb.reason, fb.comment)}
+              className="rounded-lg bg-amber-400 px-4 py-2 text-xs font-semibold text-zinc-900 transition-colors hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              Send feedback
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function AnswerPanel({
   data,
   onCite,
+  onAskAlone,
+  feedbackEnabled = true,
 }: {
   data: AskResponse;
   onCite: (id: string) => void;
+  /** Re-ask this exact question without conversation context (offered only when memory changed what was searched). */
+  onAskAlone?: () => void;
+  feedbackEnabled?: boolean;
 }) {
-  const [showChecks, setShowChecks] = useState(false);
   const answered = data.answer_mode === "generative" || data.answer_mode === "extractive";
   const refused = data.answer_mode === "refused";
   const note = fallbackText(data.fallback_reason);
   const g = data.grounding;
   const removed = g.removed ?? [];
+  const memory = data.memory;
+  const nliWanted = data.answer_mode === "generative" && g.requested_verification === "nli";
 
   return (
     <Card className="overflow-hidden">
-      <div className="flex flex-wrap items-center gap-2 border-b border-zinc-800 px-5 py-3">
+      <div className="flex flex-wrap items-center gap-2 border-b border-zinc-800/80 px-5 py-3">
         {data.answer_mode === "generative" && (
           <Pill tone="info">
             <Sparkles size={12} /> Written by {data.llm?.model ?? "a language model"}
@@ -112,43 +317,65 @@ export function AnswerPanel({
                 : g.verdict}
           </Pill>
         )}
+        {g.nli_used && <Pill tone="info">NLI entailment check</Pill>}
+        {nliWanted && !g.nli_used && <Pill tone="warn">NLI unavailable, lexical checks only</Pill>}
         {g.judge_used && <Pill tone="good">Second-model fact-check passed</Pill>}
-        <span className="ml-auto text-[11px] tabular-nums text-zinc-500">
-          {Math.round(data.timings_ms.total ?? 0)} ms · request {data.request_id}
+        <span className="ml-auto flex items-center gap-2">
+          {answered && <CopyButton text={citationText(data)} />}
         </span>
       </div>
 
       <div className="space-y-4 px-5 py-5">
+        {memory?.used && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border border-amber-400/20 bg-amber-400/[0.04] px-3 py-2 text-xs text-amber-100/90">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-amber-300">
+              <History size={13} /> Read as a follow-up
+            </span>
+            <span className="min-w-0 text-zinc-300">
+              searched for <span className="font-medium text-zinc-100">“{memory.resolved_question}”</span>
+            </span>
+            {onAskAlone && (
+              <button
+                type="button"
+                onClick={onAskAlone}
+                className="ml-auto inline-flex items-center gap-1 rounded-md px-2 py-1 font-medium text-amber-300 transition-colors hover:bg-amber-400/10"
+                title="Run the same question again using only your own words"
+              >
+                <Undo2 size={12} /> Not what I meant
+              </button>
+            )}
+          </div>
+        )}
+
         {answered ? (
-          <ol className="space-y-3">
+          <ol className="space-y-4">
             {data.sentences.map((s, i) => (
-              <li key={i} className="text-[15px] leading-relaxed text-zinc-100">
-                <span>{s.text}</span>{" "}
-                {s.cites.map((c) => (
-                  <button
-                    key={c}
-                    onClick={() => onCite(c)}
-                    className="mx-0.5 rounded-md border border-amber-400/40 bg-amber-400/10 px-1.5 py-0.5 align-baseline text-[11px] font-bold text-amber-300 transition-colors hover:bg-amber-400/25"
-                    title={`Jump to evidence ${c}`}
-                  >
-                    {c}
-                  </button>
-                ))}
-                {data.answer_mode === "generative" && s.quote && (
-                  <p className="mt-1 border-l-2 border-zinc-700 pl-3 text-xs italic text-zinc-500">“{s.quote}”</p>
-                )}
+              <li key={i}>
+                <p className="text-[15px] leading-relaxed text-zinc-100">
+                  <span>{s.text}</span>{" "}
+                  {s.cites.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => onCite(c)}
+                      className="mx-0.5 rounded-md border border-amber-400/40 bg-amber-400/10 px-1.5 py-0.5 align-baseline text-[11px] font-bold text-amber-300 transition-colors hover:bg-amber-400/25"
+                      title={`Jump to evidence ${c}`}
+                    >
+                      {c}
+                    </button>
+                  ))}
+                </p>
+                <SentenceProof s={s} mode={data.answer_mode} />
               </li>
             ))}
           </ol>
         ) : (
           <div className="flex items-start gap-3 rounded-xl border border-zinc-800 bg-zinc-950/60 p-4">
-            {refused ? <ShieldAlert className="mt-0.5 text-rose-400" size={18} /> : <Info className="mt-0.5 text-amber-300" size={18} />}
+            {refused ? <ShieldAlert className="mt-0.5 shrink-0 text-rose-400" size={18} /> : <Info className="mt-0.5 shrink-0 text-amber-300" size={18} />}
             <div className="space-y-1">
               <p className="text-sm font-medium text-zinc-100">{data.answer}</p>
               {!refused && <p className="text-xs text-zinc-400">{abstainCopy(data.retrieval.abstain_reason)}</p>}
-              {!refused && data.citations.length > 0 && (
-                <p className="text-xs text-zinc-500">The closest moments are listed below so you can judge for yourself.</p>
-              )}
+              {!refused && data.citations.length > 0 && <p className="text-xs text-zinc-500">The closest moments are listed below so you can judge for yourself.</p>}
             </div>
           </div>
         )}
@@ -176,99 +403,17 @@ export function AnswerPanel({
           </div>
         )}
 
-        <button
-          onClick={() => setShowChecks((v) => !v)}
-          className="flex items-center gap-1.5 text-xs font-medium text-zinc-400 hover:text-zinc-200"
-          aria-expanded={showChecks}
-        >
-          <ChevronDown size={14} className={cn("transition-transform", showChecks && "rotate-180")} />
-          How this answer was checked
-        </button>
-        {showChecks && <CheckTimeline data={data} />}
+        <PipelineTrace key={data.request_id} data={data} />
+      </div>
+
+      {feedbackEnabled && <FeedbackBar key={data.request_id} data={data} />}
+
+      <div className="flex items-center justify-between border-t border-zinc-800/60 px-5 py-2 text-[10.5px] text-zinc-600">
+        <span className="inline-flex items-center gap-1.5">
+          <Flag size={10} /> request <span className="font-mono">{data.request_id}</span>
+        </span>
+        <span className="tabular-nums">{Math.round(data.timings_ms.total ?? 0)} ms</span>
       </div>
     </Card>
-  );
-}
-
-function Step({ ok, title, children }: { ok: boolean | null; title: string; children: React.ReactNode }) {
-  return (
-    <li className="flex gap-3">
-      <span className="mt-0.5">
-        {ok === null ? (
-          <CircleDot size={15} className="text-zinc-600" />
-        ) : ok ? (
-          <CheckCircle2 size={15} className="text-emerald-400" />
-        ) : (
-          <ShieldAlert size={15} className="text-amber-400" />
-        )}
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="text-xs font-semibold text-zinc-200">{title}</p>
-        <div className="text-xs leading-relaxed text-zinc-400">{children}</div>
-      </div>
-    </li>
-  );
-}
-
-function CheckTimeline({ data }: { data: AskResponse }) {
-  const { guardrails: gr, retrieval: r, grounding: g } = data;
-  const inputFlags = gr.input.flags.length ? gr.input.flags.join(", ").replaceAll("_", " ") : "nothing suspicious";
-  const redactions = Object.entries(gr.input.redactions ?? {});
-  const answered = data.answer_mode === "generative" || data.answer_mode === "extractive";
-  const ms = data.timings_ms;
-  return (
-    <ul className="space-y-3 rounded-xl border border-zinc-800 bg-zinc-950/50 p-4">
-      <Step ok={gr.input.action !== "block"} title="1 · Input guardrail">
-        Normalised the question and checked for prompt-injection and personal data: {inputFlags}.
-        {redactions.length > 0 && <> Redacted {redactions.map(([k, v]) => `${v} ${k}`).join(", ")} before searching.</>}
-      </Step>
-      <Step ok={r.signals_used.length > 0 || data.answer_mode === "refused" ? true : false} title="2 · Hybrid retrieval">
-        {data.answer_mode === "refused" ? (
-          "Skipped: the question was blocked first."
-        ) : (
-          <>
-            {r.signals_used.length ? `Searched with ${r.signals_used.map((x) => SIGNAL_NAME[x] ?? x).join(" + ")}` : "No signal returned results"}; fused by rank (RRF)
-            {r.reranked ? " and re-scored by a cross-encoder" : ""}. {r.candidates ?? 0} candidate frames, best confidence{" "}
-            {Math.round((r.top_usable_confidence ?? r.top_confidence ?? 0) * 100)}% against a {Math.round((r.threshold ?? 0) * 100)}% answer threshold.
-            {Object.keys(r.signal_errors ?? {}).length > 0 && (
-              <span className="text-amber-300"> Degraded: {Object.keys(r.signal_errors).join(", ")} unavailable.</span>
-            )}
-          </>
-        )}
-      </Step>
-      <Step ok={gr.evidence.quarantined === 0} title="3 · Evidence guardrail">
-        Video transcripts and on-screen text are untrusted. {gr.evidence.quarantined} moment{gr.evidence.quarantined === 1 ? "" : "s"} quarantined for
-        instruction-like text, {gr.evidence.dropped_asr_boilerplate} speech-to-text filler segment
-        {gr.evidence.dropped_asr_boilerplate === 1 ? "" : "s"} dropped
-        {gr.evidence.dropped_neighbour_frames ? `, ${gr.evidence.dropped_neighbour_frames} poisoned neighbouring frame dropped` : ""}.
-      </Step>
-      <Step ok={answered ? true : null} title="4 · Answer writing">
-        {data.llm
-          ? `${data.llm.model} wrote a structured answer (${data.llm.input_tokens} in / ${data.llm.output_tokens} out tokens) using only the numbered evidence, with a quote for every sentence.`
-          : answered
-            ? "No language model involved: sentences are templates around verbatim quotes, so nothing can be invented."
-            : "No answer was written."}
-      </Step>
-      <Step ok={answered ? g.verdict === "grounded" : null} title="5 · Claim verification">
-        {answered ? (
-          <>
-            Every sentence was re-checked against the moments it cites (citation exists, quote is verbatim, words, numbers and names are in the
-            evidence). Faithfulness {Math.round((g.faithfulness ?? 0) * 100)}%, citation validity {Math.round((g.citation_validity ?? 0) * 100)}%
-            {g.judge_used ? ", plus a second-pass entailment check" : ""}.
-          </>
-        ) : (
-          "Nothing to verify."
-        )}
-      </Step>
-      <Step ok={!gr.output.blocked} title="6 · Output guardrail">
-        {gr.output.blocked ? "Blocked a leaked secret or system-prompt marker." : "Scanned the answer for leaked secrets and the hidden canary token: clean."}
-      </Step>
-      <li className="pt-1 text-[11px] tabular-nums text-zinc-600">
-        {Object.entries(ms)
-          .filter(([k]) => k !== "total")
-          .map(([k, v]) => `${k.replace("retrieval_", "")} ${Math.round(v)} ms`)
-          .join(" · ")}
-      </li>
-    </ul>
   );
 }

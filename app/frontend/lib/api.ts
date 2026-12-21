@@ -1,4 +1,4 @@
-import type { AskOptions, AskResponse, PipelineInfo, SearchResponse } from "./types";
+import type { AskOptions, AskResponse, EvalsSummary, FeedbackReason, PipelineInfo, SearchResponse } from "./types";
 
 export const API_BASE = process.env.NEXT_PUBLIC_API_URL || "/api";
 
@@ -43,12 +43,35 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await response.json()) as T;
 }
 
-export function ask(question: string, options: AskOptions, signal?: AbortSignal): Promise<AskResponse> {
+/** `sessionId` continues a conversation; `remember` starts one (the server issues the id in `memory.session_id`). */
+export function ask(
+  question: string,
+  options: AskOptions,
+  signal?: AbortSignal,
+  memory?: { sessionId?: string | null; remember?: boolean },
+): Promise<AskResponse> {
+  const session = memory?.sessionId ? { session_id: memory.sessionId } : memory?.remember ? { remember: true } : {};
   return request<AskResponse>("/ask", {
     method: "POST",
-    body: JSON.stringify({ question, ...options }),
+    body: JSON.stringify({ question, ...options, ...session }),
     signal,
   });
+}
+
+/** Erase what a conversation remembers. Idempotent. */
+export function forgetMemory(sessionId: string): Promise<{ ok: boolean; forgotten: boolean }> {
+  return request(`/memory/${encodeURIComponent(sessionId)}`, { method: "DELETE" });
+}
+
+export function sendFeedback(requestId: string, rating: "up" | "down", reason?: FeedbackReason, comment?: string): Promise<{ ok: boolean; recorded: boolean }> {
+  return request("/feedback", {
+    method: "POST",
+    body: JSON.stringify({ request_id: requestId, rating, reason: rating === "down" ? reason : undefined, comment: comment || undefined }),
+  });
+}
+
+export function evalsSummary(signal?: AbortSignal): Promise<EvalsSummary> {
+  return request<EvalsSummary>("/evals/summary", { signal });
 }
 
 export async function searchMoments(query: string, topK = 18, signal?: AbortSignal): Promise<SearchResponse> {

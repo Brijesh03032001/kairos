@@ -3,7 +3,7 @@
 import React from "react";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
-import { Brain, Eye, Hash, Mic, ScanLine, Type } from "lucide-react";
+import { Brain, Eye, Hash, Loader2, Mic, ScanLine, Type } from "lucide-react";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -105,8 +105,12 @@ export function ConfidenceMeter({ value, compact = false }: { value: number; com
   );
 }
 
-export function Card({ className, children }: { className?: string; children: React.ReactNode }) {
-  return <div className={cn("rounded-2xl border border-zinc-800 bg-zinc-900/60", className)}>{children}</div>;
+export function Card({ className, children, ...rest }: { className?: string; children: React.ReactNode } & React.HTMLAttributes<HTMLDivElement>) {
+  return (
+    <div className={cn("rounded-2xl border border-zinc-800/90 bg-zinc-900/50 shadow-card", className)} {...rest}>
+      {children}
+    </div>
+  );
 }
 
 export function Pill({
@@ -130,4 +134,116 @@ export function Pill({
       {children}
     </span>
   );
+}
+
+
+export function Kbd({ children }: { children: React.ReactNode }) {
+  return <kbd className="kbd">{children}</kbd>;
+}
+
+export function Spinner({ size = 16, className }: { size?: number; className?: string }) {
+  return <Loader2 size={size} className={cn("animate-spin", className)} aria-hidden="true" />;
+}
+
+/** A compact radio-style switch between a few options. */
+export function Segmented<T extends string>({
+  value,
+  onChange,
+  options,
+  label,
+  size = "md",
+}: {
+  value: T;
+  onChange: (v: T) => void;
+  options: { value: T; label: string; hint?: string; disabled?: boolean }[];
+  label: string;
+  size?: "sm" | "md";
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} className="inline-flex rounded-lg border border-zinc-800 bg-zinc-900/70 p-0.5">
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          role="radio"
+          aria-checked={value === o.value}
+          aria-label={o.label}
+          title={o.hint}
+          disabled={o.disabled}
+          onClick={() => onChange(o.value)}
+          className={cn(
+            "rounded-md font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40",
+            size === "sm" ? "px-2.5 py-1 text-[11px]" : "px-3 py-1.5 text-xs",
+            value === o.value ? "bg-amber-400 text-zinc-900 shadow-sm" : "text-zinc-400 hover:text-zinc-100",
+          )}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** A big number with a caption: the unit of a dashboard. */
+export function Stat({
+  label,
+  value,
+  sub,
+  tone = "neutral",
+  className,
+}: {
+  label: string;
+  value: React.ReactNode;
+  sub?: React.ReactNode;
+  tone?: "neutral" | "good" | "warn" | "bad" | "gold";
+  className?: string;
+}) {
+  const color = { neutral: "text-zinc-50", good: "text-emerald-300", warn: "text-amber-300", bad: "text-rose-300", gold: "text-amber-300" }[tone];
+  return (
+    <div className={cn("rounded-xl border border-zinc-800/80 bg-zinc-950/40 p-4", className)}>
+      <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">{label}</p>
+      <p className={cn("mt-1.5 text-2xl font-semibold tabular-nums tracking-tight", color)}>{value}</p>
+      {sub && <p className="mt-1 text-xs leading-snug text-zinc-500">{sub}</p>}
+    </div>
+  );
+}
+
+export function Eyebrow({ children, className }: { children: React.ReactNode; className?: string }) {
+  return <p className={cn("text-[11px] font-semibold uppercase tracking-[0.16em] text-amber-300/80", className)}>{children}</p>;
+}
+
+/** 0.923 -> "92%" (or "92.3%" with digits). Null-safe. */
+export function pct(value: number | null | undefined, digits = 0): string {
+  if (value === null || value === undefined || Number.isNaN(value)) return "n/a";
+  return `${(value * 100).toFixed(digits)}%`;
+}
+
+/** The 95% interval of a rate as "[82–97%]". */
+export function pctRange(lo: number, hi: number): string {
+  return `[${Math.round(lo * 100)}–${Math.round(hi * 100)}%]`;
+}
+
+/** Wraps `text` so the first match of `span` is highlighted; whitespace and case are matched loosely. */
+export function MarkSpan({ text, spans }: { text: string; spans: string[] }) {
+  if (!text) return null;
+  const usable = spans.map((x) => x.trim()).filter((x) => x.length >= 8);
+  for (const span of usable) {
+    const pattern = span
+      .split(/\s+/)
+      .map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+      .join("\\s+");
+    const hit = new RegExp(pattern, "i").exec(text);
+    if (hit) {
+      const start = hit.index;
+      const end = start + hit[0].length;
+      return (
+        <>
+          {text.slice(0, start)}
+          <mark className="evidence-span">{text.slice(start, end)}</mark>
+          {text.slice(end)}
+        </>
+      );
+    }
+  }
+  return <>{text}</>;
 }

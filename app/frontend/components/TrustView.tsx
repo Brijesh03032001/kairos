@@ -4,15 +4,18 @@ import React, { useEffect, useState } from "react";
 import {
   ArrowRight,
   Ban,
+  BarChart3,
   Brain,
+  EyeOff,
   FileSearch,
   Gauge,
-  Layers,
+  History,
   Lock,
   ScanSearch,
   ShieldCheck,
   Sparkles,
   TextQuote,
+  ThumbsUp,
 } from "lucide-react";
 import { pipelineInfo } from "../lib/api";
 import type { GuardrailPolicyEntry, PipelineInfo } from "../lib/types";
@@ -25,25 +28,30 @@ const LAYER_META: Record<string, { title: string; blurb: string }> = {
   evidence: { title: "Before the model sees it · the videos", blurb: "Transcripts and on-screen text are untrusted input, not instructions." },
   generation: { title: "While answering · the writer", blurb: "Constrain the model so its output can be checked by code." },
   output: { title: "After answering · the checker", blurb: "Never trust the writer: verify every claim against its source." },
+  memory: { title: "Across turns · follow-up memory", blurb: "Remember as little as possible, and never let memory override what the user actually asked." },
+  feedback: { title: "After the user reacts · feedback", blurb: "Learn from corrections without letting anyone edit the system's behaviour directly." },
 };
-const LAYER_ORDER = ["input", "url", "retrieval", "evidence", "generation", "output"];
+const LAYER_ORDER = ["input", "url", "memory", "retrieval", "evidence", "generation", "output", "feedback"];
 
 const FLOW = [
-  { icon: <Lock size={16} />, title: "Input guard", body: "Normalise, detect injection, redact PII" },
-  { icon: <Layers size={16} />, title: "Hybrid retrieval", body: "5 signals, rank fusion, confidence" },
-  { icon: <Ban size={16} />, title: "Abstain gate", body: "Not confident? Say so" },
-  { icon: <ShieldCheck size={16} />, title: "Evidence guard", body: "Quarantine poisoned text" },
-  { icon: <Sparkles size={16} />, title: "Answer writer", body: "LLM, closed-book, cite + quote" },
-  { icon: <FileSearch size={16} />, title: "Claim verifier", body: "Delete what the video doesn't say" },
+  { icon: <Lock size={16} />, title: "Input guard", body: "Normalise look-alike characters, detect injection, redact personal data" },
+  { icon: <History size={16} />, title: "Memory (optional)", body: "Only if the question can't stand alone, and only as a fallback" },
+  { icon: <ScanSearch size={16} />, title: "Hybrid retrieval", body: "Five signals, rank fusion, a confidence score" },
+  { icon: <ShieldCheck size={16} />, title: "Evidence guard", body: "Quarantine transcripts that try to give orders" },
+  { icon: <Gauge size={16} />, title: "Abstain gate", body: "Not confident enough? Say so instead of guessing" },
+  { icon: <Sparkles size={16} />, title: "Answer writer", body: "Closed-book: only the numbered evidence, a quote per sentence" },
+  { icon: <FileSearch size={16} />, title: "Claim verifier", body: "Word-level checks plus a local entailment model; delete what the video doesn't say" },
+  { icon: <EyeOff size={16} />, title: "Output guard", body: "No leaked secrets or system-prompt markers" },
 ];
 
 const LIMITS = [
-  "The confidence weights, router weights and the 0.30 abstention threshold are reasoned priors, not values fitted to data. Calibrate them with evals/rag_eval.py --sweep on your own videos.",
-  "Verification is mostly lexical: it catches invented quotes, numbers, names and off-topic sentences, but not a sentence that reuses the right words with the wrong meaning (negation, who-did-what). The optional second-pass judge (strict mode) narrows that gap; high-stakes use still needs a human.",
+  "The confidence weights, router weights and the answer threshold are reasoned priors, not values fitted to data, and the demo calibration rests on about a dozen answered questions. Calibrate them with evals/rag_eval.py --sweep on your own videos.",
+  "Verification has two layers with different blind spots. Word-level checks catch invented quotes, numbers, names and off-topic sentences. The optional local NLI model reads meaning, so it also catches negations and swapped roles, but a sentence that reverses cause and effect still slips through (it is listed on the Evals tab). Strict mode adds a second LLM as judge. High-stakes use still needs a person.",
   "Whisper-tiny makes transcription mistakes. An answer can be faithful to a wrong transcript. Faithful to the video is not the same as true.",
-  "Without a cross-encoder, the keyword-only relevance gate lets a few topically-close unanswerable questions through; with one enabled they were all refused in our (small, self-written) test set.",
-  "Prompt-injection detection is heuristic. The structural defences (no tools, JSON schema, quarantine, verification) matter more than the pattern list.",
-  "Rate limits are per server process. Run more than one machine and each enforces its own budget.",
+  "Without a cross-encoder, the keyword-only relevance gate lets a few topically-close unanswerable questions through. A cross-encoder helps, but its default threshold over-abstained on the tiny demo corpus, so it is off by default until calibrated on yours.",
+  "Prompt-injection detection cannot be complete. Keyword patterns now survive two dozen common disguises, but a paraphrase with no trigger words is invisible to them. The optional classifier narrows that gap at the price of flagging more harmless speech. The structural defences (no tools, a JSON schema, quarantine, verification) matter more than any pattern list.",
+  "Conversation memory is deliberately conservative: it keeps only your own redacted questions, in server memory, for up to an hour; it uses them only when your question can't be answered alone; and it never carries answers or video text between turns. It will miss some follow-ups on purpose, because a wrong guess costs more than asking again.",
+  "Rate limits and memory are per server process. Run more than one machine and each enforces its own budget and holds its own conversations (a shared store such as Redis is the next step).",
 ];
 
 function providerLabel(provider: string): string {
@@ -74,7 +82,22 @@ function LayerCard({ layer, items }: { layer: string; items: GuardrailPolicyEntr
   );
 }
 
-export default function TrustView({ onTry }: { onTry: () => void }) {
+function SwitchCard({ icon, title, on, label, body }: { icon: React.ReactNode; title: string; on: boolean; label: string; body: string }) {
+  return (
+    <Card className="flex flex-col gap-2 p-5">
+      <div className="flex items-center justify-between gap-2 text-amber-300">
+        {icon}
+        <Pill tone={on ? "good" : "neutral"} className="!px-2 !py-0.5 !text-[10px]">
+          {label}
+        </Pill>
+      </div>
+      <p className="text-sm font-semibold text-zinc-100">{title}</p>
+      <p className="text-xs leading-relaxed text-zinc-400">{body}</p>
+    </Card>
+  );
+}
+
+export default function TrustView({ onTry, onOpenEvals }: { onTry: () => void; onOpenEvals: () => void }) {
   const [info, setInfo] = useState<PipelineInfo | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -100,16 +123,21 @@ export default function TrustView({ onTry }: { onTry: () => void }) {
           has a language model <strong className="text-zinc-200">write</strong> an answer from them. A model can always invent text, so hallucination is
           handled in layers: make invention less likely, make it visible when it happens, and make the safe behaviour (saying &ldquo;I don&apos;t know&rdquo;) the default.
         </p>
-        <button onClick={onTry} className="inline-flex items-center gap-2 text-sm font-medium text-amber-300 hover:text-amber-200">
-          Try to break it <ArrowRight size={14} />
-        </button>
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+          <button onClick={onTry} className="inline-flex items-center gap-2 text-sm font-medium text-amber-300 hover:text-amber-200">
+            Try to break it <ArrowRight size={14} />
+          </button>
+          <button onClick={onOpenEvals} className="inline-flex items-center gap-2 text-sm font-medium text-zinc-300 hover:text-zinc-100">
+            <BarChart3 size={14} /> See how well it holds up
+          </button>
+        </div>
       </header>
 
       <section aria-labelledby="flow">
         <h2 id="flow" className="mb-4 text-sm font-semibold uppercase tracking-wider text-zinc-500">
           The path of one question
         </h2>
-        <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+        <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {FLOW.map((s, i) => (
             <li key={s.title} className="relative rounded-xl border border-zinc-800 bg-zinc-900/50 p-4">
               <div className="mb-2 flex items-center justify-between text-amber-300">
@@ -123,7 +151,7 @@ export default function TrustView({ onTry }: { onTry: () => void }) {
         </ol>
         <p className="mt-3 text-xs text-zinc-500">
           The writer is the only part that can invent text, and it is sandwiched between code that can&apos;t: nothing it says reaches you unless the verifier
-          finds it in the video. If the writer is unavailable, the answer is assembled from verbatim quotes instead.
+          finds it in the video. If the writer is unavailable, the answer is assembled from verbatim quotes instead. Steps 1 to 8 run in this order for every question.
         </p>
       </section>
 
@@ -131,6 +159,64 @@ export default function TrustView({ onTry }: { onTry: () => void }) {
 
       {info && (
         <>
+          <section aria-labelledby="switches" className="space-y-4">
+            <div>
+              <h2 id="switches" className="text-xl font-semibold text-zinc-100">
+                The optional parts, right now
+              </h2>
+              <p className="mt-1 max-w-3xl text-sm text-zinc-400">
+                Some defences need extra software or settings. This is what this particular server is actually running, not what the docs say it could.
+              </p>
+            </div>
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+              <SwitchCard
+                icon={<Lock size={16} />}
+                title="Injection detector"
+                on={info.injection_detector ? info.injection_detector.mode !== "heuristic" : false}
+                label={info.injection_detector?.mode === "heuristic" || !info.injection_detector ? "patterns" : info.injection_detector.mode}
+                body={
+                  (info.injection_detector?.hint ? info.injection_detector.hint.charAt(0).toUpperCase() + info.injection_detector.hint.slice(1) : undefined) ??
+                  (info.injection_detector?.mode === "heuristic"
+                    ? "Normalising keyword and regex patterns. A learned classifier can be added; it catches more paraphrases and flags more harmless speech."
+                    : `Patterns plus a learned classifier${info.injection_detector?.model ? ` (${info.injection_detector.model})` : ""}.`)
+                }
+              />
+              <SwitchCard
+                icon={<FileSearch size={16} />}
+                title="NLI entailment verifier"
+                on={Boolean(info.verification?.nli.enabled)}
+                label={info.verification?.nli.enabled ? (info.verification.nli.loaded ? "loaded" : "ready") : "off"}
+                body={
+                  info.verification?.nli.enabled
+                    ? `A small local model (${info.verification.nli.model}) checks that the cited text implies each sentence. Choose “NLI” under Options when asking.`
+                    : (info.verification?.nli.hint ?? "Not available on this server.")
+                }
+              />
+              <SwitchCard
+                icon={<History size={16} />}
+                title="Conversation memory"
+                on={Boolean(info.memory?.enabled)}
+                label={info.memory?.enabled ? "on" : "off"}
+                body={
+                  info.memory?.enabled
+                    ? `Keeps ${info.memory.stores}, for up to ${Math.round(info.memory.ttl_seconds / 60)} minutes and ${info.memory.max_turns} turns (${info.memory.scope}).`
+                    : "Switched off on this server: every question is answered on its own."
+                }
+              />
+              <SwitchCard
+                icon={<ThumbsUp size={16} />}
+                title="Feedback capture"
+                on={Boolean(info.feedback?.enabled)}
+                label={info.feedback?.enabled ? "on" : "off"}
+                body={
+                  info.feedback?.enabled
+                    ? "Thumbs-down reports are saved as eval candidates marked “needs review”. The evaluation loader refuses them until a person has checked them."
+                    : "Switched off on this server."
+                }
+              />
+            </div>
+          </section>
+
           <section aria-labelledby="embeddings" className="space-y-4">
             <div>
               <h2 id="embeddings" className="text-xl font-semibold text-zinc-100">

@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { ExternalLink, Film, Play, ShieldAlert, X } from "lucide-react";
 import { embedUrl } from "../lib/api";
-import { ConfidenceMeter, Highlight, Pill, SignalBadge, cn } from "./ui";
+import { ConfidenceMeter, Highlight, MarkSpan, Pill, SignalBadge, cn } from "./ui";
 
 export interface MomentView {
   key: string;
@@ -34,24 +34,35 @@ export function MomentCard({
   moment,
   terms,
   highlighted,
+  spans,
+  anchorPrefix,
+  wide,
 }: {
   moment: MomentView;
   terms: string[];
   highlighted?: boolean;
+  /** Words from this moment that the answer relied on; marked inside the transcript. */
+  spans?: string[];
+  /** Keeps element ids unique when several answers are on the page. */
+  anchorPrefix?: string;
+  /** Lay the thumbnail beside the text; used when a moment is the only one shown. */
+  wide?: boolean;
 }) {
   const [playing, setPlaying] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
   const player = playing ? embedUrl(moment.sourceUrl, moment.startSeconds) : null;
   const canEmbed = embedUrl(moment.sourceUrl, moment.startSeconds) !== null;
   const hasText = Boolean(moment.transcript || moment.ocrText);
+  const hasSpans = Boolean(moment.used && spans && spans.length > 0);
 
   return (
     <article
-      id={moment.label ? `moment-${moment.label}` : undefined}
+      id={moment.label ? `${anchorPrefix ?? "moment"}-${moment.label}` : undefined}
       className={cn(
-        "group flex flex-col overflow-hidden rounded-2xl border bg-zinc-900/60 transition-all duration-300",
-        moment.used ? "border-amber-400/40" : "border-zinc-800 hover:border-zinc-600",
-        highlighted && "ring-2 ring-amber-400/70",
+        "group flex scroll-mt-24 flex-col overflow-hidden rounded-2xl border bg-zinc-900/50 shadow-card transition-all duration-300",
+        wide && "sm:flex-row",
+        moment.used ? "border-amber-400/40 shadow-glow" : "border-zinc-800 hover:-translate-y-0.5 hover:border-zinc-600",
+        highlighted && "ring-2 ring-amber-400/80 ring-offset-2 ring-offset-[#09090b]",
         moment.quarantined && "border-rose-500/40",
       )}
     >
@@ -60,6 +71,8 @@ export function MomentCard({
           "relative w-full overflow-hidden bg-zinc-950",
           // Sources without a thumbnail get a compact banner instead of an empty 16:9 box.
           player || (moment.thumbnail && !imageFailed) ? "aspect-video" : "h-24",
+          wide && !player && "sm:aspect-auto sm:h-auto sm:min-h-[9rem] sm:w-72 sm:shrink-0",
+          wide && player && "sm:w-[26rem] sm:shrink-0",
         )}
       >
         {player ? (
@@ -120,7 +133,7 @@ export function MomentCard({
         )}
       </div>
 
-      <div className="flex flex-1 flex-col gap-3 p-4">
+      <div className="flex min-w-0 flex-1 flex-col gap-3 p-4">
         <div>
           <h3 className="line-clamp-1 text-sm font-semibold text-zinc-100" title={moment.title}>
             {moment.title}
@@ -154,9 +167,9 @@ export function MomentCard({
         {hasText ? (
           <div className="space-y-1.5 text-xs leading-relaxed">
             {moment.transcript && (
-              <p className="line-clamp-4 text-zinc-300">
+              <p className={cn("text-zinc-300", hasSpans ? "scroll-quiet max-h-40 overflow-y-auto pr-1" : "line-clamp-4")}>
                 <span className="mr-1.5 font-semibold text-violet-300">Says</span>
-                <Highlight text={moment.transcript} terms={terms} />
+                {hasSpans ? <MarkSpan text={moment.transcript} spans={spans ?? []} /> : <Highlight text={moment.transcript} terms={terms} />}
               </p>
             )}
             {moment.ocrText && (
@@ -197,13 +210,13 @@ export function MomentCard({
 
 export function MomentSkeleton() {
   return (
-    <div className="animate-pulse overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/40">
-      <div className="aspect-video bg-zinc-800/50" />
+    <div className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/40" aria-hidden="true">
+      <div className="skeleton aspect-video" />
       <div className="space-y-3 p-4">
-        <div className="h-3 w-2/3 rounded bg-zinc-800" />
-        <div className="h-2 w-1/3 rounded bg-zinc-800" />
-        <div className="h-2 w-full rounded bg-zinc-800" />
-        <div className="h-2 w-5/6 rounded bg-zinc-800" />
+        <div className="skeleton h-3 w-2/3 rounded" />
+        <div className="skeleton h-2 w-1/3 rounded" />
+        <div className="skeleton h-2 w-full rounded" />
+        <div className="skeleton h-2 w-5/6 rounded" />
       </div>
     </div>
   );

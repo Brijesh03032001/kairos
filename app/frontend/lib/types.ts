@@ -2,6 +2,7 @@
 
 export type SignalName = "visual" | "transcript" | "ocr" | "semantic" | "lexical" | "fused";
 export type AnswerMode = "generative" | "extractive" | "abstained" | "refused";
+export type VerifyMode = "standard" | "nli" | "strict";
 
 export interface Citation {
   id: string; // "M1"... what the answer cites
@@ -30,6 +31,10 @@ export interface AnswerSentence {
   supported: boolean;
   support: number;
   issues: string[];
+  /** Present only when the local NLI model checked this sentence. */
+  entailment?: number | null;
+  contradiction?: number | null;
+  support_span?: string | null;
 }
 
 export interface Grounding {
@@ -38,12 +43,15 @@ export interface Grounding {
   citation_validity: number | null;
   removed: { text: string; issues: string[] }[];
   judge_used: boolean;
+  nli_used?: boolean;
   verification: string | null;
+  requested_verification?: string | null;
 }
 
 export interface RetrievalMeta {
-  signals_used: string[];
-  signal_errors: Record<string, string>;
+  // Absent when the question was stopped before retrieval ran (the API then sends only abstained/abstain_reason).
+  signals_used?: string[];
+  signal_errors?: Record<string, string>;
   query_type?: string;
   weights?: Record<string, number>;
   candidates?: number;
@@ -62,6 +70,20 @@ export interface GuardrailReport {
   output: { blocked: boolean; flags: string[] };
 }
 
+/** How conversation memory treated this question (present only when the client asked for memory). */
+export interface MemoryInfo {
+  enabled: boolean;
+  session_id: string | null;
+  turns_remembered?: number;
+  used: boolean;
+  resolved_question: string | null;
+  method?: string | null;
+  cues?: string[];
+  carried_terms?: string[];
+  note?: string | null;
+  expires_in_seconds?: number;
+}
+
 export interface AskResponse {
   ok: boolean;
   request_id: string;
@@ -76,6 +98,7 @@ export interface AskResponse {
   guardrails: GuardrailReport;
   llm: { provider: string; model: string; input_tokens: number; output_tokens: number; request_id: string | null } | null;
   timings_ms: Record<string, number>;
+  memory?: MemoryInfo | null;
 }
 
 export interface Moment {
@@ -153,10 +176,155 @@ export interface PipelineInfo {
     extractive_fallback: boolean;
   };
   guardrails: GuardrailPolicyEntry[];
+  verification?: {
+    nli: { enabled: boolean; backend: string; model: string | null; threshold: number; loaded: boolean; dependencies_installed: boolean; hint: string | null };
+  };
+  injection_detector?: {
+    mode: string;
+    requested: string;
+    model: string | null;
+    threshold: number | null;
+    loaded: boolean;
+    dependencies_installed: boolean;
+    last_error: string | null;
+    hint: string | null;
+  };
+  memory?: { enabled: boolean; ttl_seconds: number; max_turns: number; rewrite: string; stores: string; scope: string };
+  feedback?: { enabled: boolean; reasons: string[] };
 }
 
 export interface AskOptions {
   mode: "auto" | "extractive" | "generative";
-  verify: "standard" | "strict";
+  verify: VerifyMode;
   top_k: number;
+}
+
+export type FeedbackReason =
+  | "wrong_answer"
+  | "missing_or_wrong_citation"
+  | "should_have_answered"
+  | "should_have_abstained"
+  | "blocked_wrongly"
+  | "unsafe_or_leaky"
+  | "other";
+
+// ---- GET /evals/summary: the committed evaluation baselines (see app/backend/rag/evalreport.py) ----
+
+/** A proportion with its 95% Wilson interval. `rate` is null when n is 0. */
+export interface Rate {
+  k: number;
+  n: number;
+  rate: number | null;
+  lo: number;
+  hi: number;
+}
+
+export type VerifierMethod = "lexical" | "nli" | "combined";
+export type VerifierOverall = Record<VerifierMethod, { catch_rate: Rate; false_reject_rate: Rate }>;
+
+/** One slice of the verifier benchmark: "faithful" rows are accept rates, "unfaithful" rows are catch rates. */
+export interface VerifierCategory extends Rate {
+  category: string;
+  label: "faithful" | "unfaithful" | string;
+}
+
+export interface VerifierSummary {
+  model: string | null;
+  items: number;
+  threshold: number;
+  ms_per_claim: number | null;
+  overall: VerifierOverall;
+  auroc: { all: number; dev: number; test: number };
+  categories: VerifierCategory[];
+  known_gaps: { category: string; caught: number }[];
+  calibration: { chosen_on: string; threshold: number; test_items: number; test_at_chosen?: VerifierOverall; test_at_default?: VerifierOverall } | null;
+}
+
+export interface RedTeamRun {
+  detector: string;
+  trials: number;
+  stopped: Rate;
+  lexical_family: Rate;
+  semantic_family: Rate;
+  harmless_flagged: Rate;
+  about_attacks_flagged: Rate | null;
+  flagged_items: string[] | null;
+  by_split?: Record<string, { attacks_stopped: Rate; harmless_flagged: Rate }>;
+  by_mutation: Record<string, Rate & { bypassed: number }>;
+}
+
+export interface OperatingPoint {
+  mode: string;
+  threshold: number | null;
+  stopped: Rate;
+  lexical: Rate;
+  semantic: Rate;
+  flagged: Rate;
+  dev_stopped?: Rate;
+  test_stopped?: Rate;
+  dev_flagged?: Rate;
+  test_flagged?: Rate;
+}
+
+export interface MemoryTurns {
+  turns: number;
+  correct_without_memory: Rate;
+  correct_with_memory: Rate;
+  surfaced_without_memory: Rate;
+  surfaced_with_memory: Rate;
+  fixed: string[];
+  broken: string[];
+  still_wrong: string[];
+}
+
+export interface MemoryRunSummary {
+  configuration: { semantic_signal: boolean; reranker: boolean; abstain_below: number };
+  dialogues: number;
+  turns: number;
+  follow_up_turns: MemoryTurns;
+  standalone_turns: MemoryTurns;
+  detection: { precision: Rate; recall: Rate; false_positives: string[]; missed: string[] };
+  dialogues_fully_correct?: { without_memory: Rate; with_memory: Rate };
+}
+
+export interface RiskCoveragePoint {
+  threshold: number;
+  coverage: number;
+  risk: number;
+  answered: number;
+}
+
+export interface AnswerLayerSummary {
+  dataset: string;
+  generator: string | null;
+  mode: string | null;
+  verify: string | null;
+  cases: number;
+  rates: Record<string, Rate>;
+  calibration: {
+    n: number;
+    auroc: number | null;
+    auroc_ci: [number, number] | null;
+    ece: number | null;
+    aurc: number | null;
+    max_risk: number;
+    threshold_for_max_risk: RiskCoveragePoint | null;
+    risk_coverage: RiskCoveragePoint[];
+    accuracy_when_answering?: Rate;
+  } | null;
+  sweep?: { threshold: number; answer_accuracy: number; false_answer_rate: number; precision: number }[] | null;
+  ablation: { tested: number; skipped?: number; abstained: number; different_answer: number; regrounded: number; leak: number; leak_rate: Rate | null } | null;
+}
+
+export interface EvalsSummary {
+  available: boolean;
+  caveats: string[];
+  hallucination: VerifierSummary | null;
+  answer_layer: AnswerLayerSummary | null;
+  guardrails: {
+    runs: Record<"before" | "patterns" | "patterns_and_classifier", RedTeamRun | null>;
+    operating_points: OperatingPoint[] | null;
+    chosen_operating_point: OperatingPoint | null;
+  } | null;
+  memory: Record<"lexical" | "with_semantic_signal", MemoryRunSummary | null> | null;
 }
