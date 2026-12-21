@@ -23,7 +23,7 @@ from typing import Optional, Protocol
 from urllib.parse import urlparse
 
 from .models import EvidenceItem, SentenceDraft
-from .text import split_sentences, stem, tokenize
+from .text import CONTEXT_WEIGHT, split_sentences, stem, tokenize
 
 # Per-process secret marker. If it ever appears in an answer, the model leaked its system
 # prompt (prompt-extraction attack) and the answer is discarded.
@@ -429,6 +429,7 @@ def extractive_answer(
     max_sentences: int = 3,
     min_coverage: float = 0.5,
     min_relevance: float = 0.0,
+    context: str = "",
 ) -> list[SentenceDraft]:
     """Quote the best-matching sentence of each of the strongest moments.
 
@@ -445,9 +446,15 @@ def extractive_answer(
       "what is the competitor's revenue" where word overlap cannot);
     * otherwise the chosen quotes together must cover ``min_coverage`` of the question's content
       words, or they are withheld (visual-only moments are still listed; else the caller abstains).
+
+    ``context`` (conversation memory) is a tie-breaker when scoring sentences (weighted well below the user's own words, so
+    "what about revenue?" is not answered with the previous topic's sentence); it never loosens or tightens the gate.
     """
     query_tokens = set(tokenize(question))
     required = query_tokens - _ANSWER_TYPE_STEMS
+    # Words carried over from earlier turns of a conversation help choose *which* sentence to quote, but they are
+    # not what the user typed: the coverage gate below is measured on the user's own words only.
+    context_tokens = set(tokenize(context)) - _ANSWER_TYPE_STEMS - required
     usable = [e for e in evidence if not e.quarantined]
     reranked = any(e.relevance is not None for e in usable)
     if reranked:
@@ -461,7 +468,7 @@ def extractive_answer(
         for channel, text in (("audio", item.usable_transcript), ("screen", item.usable_ocr)):
             pieces = split_sentences(text) if channel == "audio" else ([text] if text else [])
             for piece in pieces:
-                cov = _coverage(required, piece)
+                cov = _coverage(required, piece) + CONTEXT_WEIGHT * _coverage(context_tokens, piece)
                 if best is None or cov > best[0]:
                     best = (cov, piece, channel)
         if best is None:

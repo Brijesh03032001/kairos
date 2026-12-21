@@ -32,6 +32,7 @@ from .generation import (
 )
 from .guardrails import check_output, check_query, prescreen_evidence, sanitize_evidence, strip_redactions
 from .media import source_link, thumbnail_url
+from .memory import ConversationMemory
 from .models import EvidenceItem, SentenceDraft
 from .retrieval import HybridRetriever, Retrieval, RetrievalConfig
 from .schemas import AskRequest
@@ -142,16 +143,26 @@ class AskService:
         judge_llm: Optional[LLMClient] = None,
         entailment: Optional[EntailmentChecker] = None,
         config: Optional[RetrievalConfig] = None,
+        memory: Optional[ConversationMemory] = None,
     ):
         self.retriever_factory = retriever_factory
         self.llm = llm
         self.judge_llm = judge_llm or llm
         self.entailment = entailment
         self.config = config or RetrievalConfig()
+        self.memory = memory
 
     # ------------------------------------------------------------------ #
 
     def ask(self, req: AskRequest, request_id: str) -> dict:
+        # Memory is opt-in per request (session_id / remember). Without it nothing below can see an earlier turn.
+        context = self.memory.begin(req.session_id, req.remember) if self.memory else None
+        response = self._ask(req, request_id, context)
+        if context is not None:
+            response["memory"] = context.finish(response)
+        return response
+
+    def _ask(self, req: AskRequest, request_id: str, context=None) -> dict:
         t_start = time.perf_counter()
         timings: dict[str, float] = {}
 
@@ -163,16 +174,40 @@ class AskService:
                 timings=timings, t_start=t_start,
             )
 
-        sources = req.allowed_sources or ([req.source_url] if req.source_url else None)
-        retrieval = self.retriever_factory().retrieve(guard.text, top_k=max(req.top_k * 2, 8), sources=sources)
-        timings.update({f"retrieval_{k}": v for k, v in retrieval.timings_ms.items() if k != "total"})
-        if not retrieval.hits and not retrieval.signals_used and retrieval.signal_errors:
-            raise RetrievalUnavailable()
-
-        evidence, ev_stats = build_evidence(retrieval, req.top_k)
-        usable = [e for e in evidence if not e.quarantined]
+        # Memory is a fallback, never an override. The user's own question is tried first; only if that alone cannot be
+        # answered is the follow-up re-read with context from earlier turns (screened by the same input guardrail, so two
+        # harmless turns cannot be joined into something it would have refused). Context is used only if it does better.
+        question = guard.text
         threshold = req.min_confidence if req.min_confidence is not None else self.config.abstain_below
-        top_usable = max((e.confidence for e in usable), default=0.0)
+        sources = req.allowed_sources or ([req.source_url] if req.source_url else None)
+        resolution = context.resolve(question, lambda text: check_query(text, for_llm=True).action != "block") if context else None
+
+        def look(text: str, carried: str = ""):
+            found = self.retriever_factory().retrieve(text, top_k=max(req.top_k * 2, 8), sources=sources, context=carried)
+            if not found.hits and not found.signals_used and found.signal_errors:
+                raise RetrievalUnavailable()
+            items, stats = build_evidence(found, req.top_k)
+            top = max((e.confidence for e in items if not e.quarantined), default=0.0)
+            return found, items, stats, top
+
+        query = question
+        retrieval, evidence, ev_stats, top_usable = look(question)
+        if resolution and resolution.used:
+            if top_usable >= threshold:
+                context.mark_unused("not_needed")  # the question stood on its own: memory never changes such an answer
+            else:
+                try:
+                    resolved = look(resolution.text, " ".join(resolution.carried))
+                except RetrievalUnavailable:  # the question alone did work: do not fail the request over the optional retry
+                    resolved = None
+                if resolved and resolved[3] > top_usable:
+                    (retrieval, evidence, ev_stats, top_usable), query = resolved, resolution.text
+                else:
+                    context.mark_unused("context_did_not_help")
+        memory_terms = " ".join(resolution.carried) if resolution and resolution.used and query != question else ""
+        timings.update({f"retrieval_{k}": v for k, v in retrieval.timings_ms.items() if k != "total"})
+
+        usable = [e for e in evidence if not e.quarantined]
         meta = {
             **retrieval.as_meta(),
             "threshold": threshold,
@@ -211,7 +246,7 @@ class AskService:
             t0 = time.perf_counter()
             try:
                 result = self.llm.complete_json(
-                    system=SYSTEM_PROMPT, user=build_user_prompt(guard.text, usable), schema=ANSWER_SCHEMA
+                    system=SYSTEM_PROMPT, user=build_user_prompt(query, usable), schema=ANSWER_SCHEMA
                 )
                 llm_info = {
                     "provider": getattr(self.llm, "provider", "unknown"),
@@ -259,10 +294,11 @@ class AskService:
 
         if report is None:
             drafts = extractive_answer(
-                strip_redactions(guard.text),
+                strip_redactions(question),
                 usable,
                 min_coverage=self.config.min_answer_coverage,
                 min_relevance=self.config.min_relevance_logit,
+                context=memory_terms,
             )
             t0 = time.perf_counter()
             report = verify_answer(drafts, by_id, strict=False)

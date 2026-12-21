@@ -22,6 +22,10 @@ STOPWORDS = frozenset(
     while yes shown show shows video clip moment scene part""".split()
 )
 
+# A word carried over from an earlier turn of a conversation counts a quarter as much as a word the user typed,
+# both when scoring retrieval confidence and when choosing which sentence to quote.
+CONTEXT_WEIGHT = 0.25
+
 _TOKEN_RE = re.compile(r"[a-z0-9]+(?:'[a-z]+)?")
 _SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9\"'(\[])")
 _NUMBER_RE = re.compile(r"\d+(?:[.,:]\d+)*%?")

@@ -1,0 +1,1283 @@
+{
+ "configuration": {
+  "semantic_signal": false,
+  "reranker": false,
+  "abstain_below": 0.3
+ },
+ "dialogues": 19,
+ "turns": 41,
+ "follow_up_turns": {
+  "turns": 15,
+  "correct_without_memory": {
+   "k": 10,
+   "n": 15,
+   "rate": 0.6667,
+   "lo": 0.4171,
+   "hi": 0.8482
+  },
+  "correct_with_memory": {
+   "k": 11,
+   "n": 15,
+   "rate": 0.7333,
+   "lo": 0.4805,
+   "hi": 0.891
+  },
+  "surfaced_without_memory": {
+   "k": 10,
+   "n": 15,
+   "rate": 0.6667,
+   "lo": 0.4171,
+   "hi": 0.8482
+  },
+  "surfaced_with_memory": {
+   "k": 15,
+   "n": 15,
+   "rate": 1.0,
+   "lo": 0.7961,
+   "hi": 1.0
+  },
+  "moments_listed_per_turn": {
+   "without_memory": 0.67,
+   "with_memory": 1.0
+  },
+  "fixed": [
+   "Where?"
+  ],
+  "broken": [],
+  "still_wrong": [
+   "How high up is that?",
+   "How long will that take?",
+   "And what was the total?",
+   "What features does it have?"
+  ]
+ },
+ "standalone_turns_after_history": {
+  "turns": 7,
+  "correct_without_memory": {
+   "k": 7,
+   "n": 7,
+   "rate": 1.0,
+   "lo": 0.6457,
+   "hi": 1.0
+  },
+  "correct_with_memory": {
+   "k": 7,
+   "n": 7,
+   "rate": 1.0,
+   "lo": 0.6457,
+   "hi": 1.0
+  },
+  "surfaced_without_memory": {
+   "k": 7,
+   "n": 7,
+   "rate": 1.0,
+   "lo": 0.6457,
+   "hi": 1.0
+  },
+  "surfaced_with_memory": {
+   "k": 7,
+   "n": 7,
+   "rate": 1.0,
+   "lo": 0.6457,
+   "hi": 1.0
+  },
+  "moments_listed_per_turn": {
+   "without_memory": 3.0,
+   "with_memory": 3.0
+  },
+  "fixed": [],
+  "broken": [],
+  "still_wrong": []
+ },
+ "detection": {
+  "precision": {
+   "k": 13,
+   "n": 13,
+   "rate": 1.0,
+   "lo": 0.7719,
+   "hi": 1.0
+  },
+  "recall": {
+   "k": 13,
+   "n": 15,
+   "rate": 0.8667,
+   "lo": 0.6212,
+   "hi": 0.9626
+  },
+  "tp": 13,
+  "fp": 0,
+  "fn": 2,
+  "tn": 7,
+  "false_positives": [],
+  "missed": [
+   "The shadow too?",
+   "Year over year?"
+  ]
+ },
+ "dialogues_fully_correct": {
+  "without_memory": {
+   "k": 14,
+   "n": 19,
+   "rate": 0.7368,
+   "lo": 0.5121,
+   "hi": 0.8819
+  },
+  "with_memory": {
+   "k": 15,
+   "n": 19,
+   "rate": 0.7895,
+   "lo": 0.5667,
+   "hi": 0.9149
+  }
+ },
+ "per_dialogue": [
+  {
+   "id": "mars-site-why",
+   "without": [
+    {
+     "index": 0,
+     "question": "Where did the rover land?",
+     "gold_follow_up": false,
+     "correct": true,
+     "surfaced": true,
+     "listed": 5,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    },
+    {
+     "index": 1,
+     "question": "Why was it chosen?",
+     "gold_follow_up": true,
+     "correct": true,
+     "surfaced": true,
+     "listed": 1,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    }
+   ],
+   "with": [
+    {
+     "index": 0,
+     "question": "Where did the rover land?",
+     "gold_follow_up": false,
+     "correct": true,
+     "surfaced": true,
+     "listed": 5,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    },
+    {
+     "index": 1,
+     "question": "Why was it chosen?",
+     "gold_follow_up": true,
+     "correct": true,
+     "surfaced": true,
+     "listed": 1,
+     "answer_mode": "extractive",
+     "cues": [
+      "pronoun:it"
+     ],
+     "used": false,
+     "resolved": null
+    }
+   ]
+  },
+  {
+   "id": "mars-speed-shield",
+   "without": [
+    {
+     "index": 0,
+     "question": "How fast was the rover going when it entered the atmosphere?",
+     "gold_follow_up": false,
+     "correct": true,
+     "surfaced": true,
+     "listed": 5,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    },
+    {
+     "index": 1,
+     "question": "And how hot does the heat shield get?",
+     "gold_follow_up": false,
+     "correct": true,
+     "surfaced": true,
+     "listed": 2,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    }
+   ],
+   "with": [
+    {
+     "index": 0,
+     "question": "How fast was the rover going when it entered the atmosphere?",
+     "gold_follow_up": false,
+     "correct": true,
+     "surfaced": true,
+     "listed": 5,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    },
+    {
+     "index": 1,
+     "question": "And how hot does the heat shield get?",
+     "gold_follow_up": false,
+     "correct": true,
+     "surfaced": true,
+     "listed": 2,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    }
+   ]
+  },
+  {
+   "id": "mars-parachute-altitude",
+   "without": [
+    {
+     "index": 0,
+     "question": "When does the parachute open?",
+     "gold_follow_up": false,
+     "correct": true,
+     "surfaced": true,
+     "listed": 1,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    },
+    {
+     "index": 1,
+     "question": "How high up is that?",
+     "gold_follow_up": true,
+     "correct": false,
+     "surfaced": false,
+     "listed": 0,
+     "answer_mode": "abstained",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    }
+   ],
+   "with": [
+    {
+     "index": 0,
+     "question": "When does the parachute open?",
+     "gold_follow_up": false,
+     "correct": true,
+     "surfaced": true,
+     "listed": 1,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    },
+    {
+     "index": 1,
+     "question": "How high up is that?",
+     "gold_follow_up": true,
+     "correct": false,
+     "surfaced": true,
+     "listed": 1,
+     "answer_mode": "abstained",
+     "cues": [
+      "no_topic",
+      "demonstrative:that"
+     ],
+     "used": true,
+     "resolved": "How high up is that? (about: parachute, open)"
+    }
+   ]
+  },
+  {
+   "id": "mars-image-shadow",
+   "without": [
+    {
+     "index": 0,
+     "question": "What did the first image show?",
+     "gold_follow_up": false,
+     "correct": true,
+     "surfaced": true,
+     "listed": 1,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    },
+    {
+     "index": 1,
+     "question": "The shadow too?",
+     "gold_follow_up": true,
+     "correct": true,
+     "surfaced": true,
+     "listed": 1,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    }
+   ],
+   "with": [
+    {
+     "index": 0,
+     "question": "What did the first image show?",
+     "gold_follow_up": false,
+     "correct": true,
+     "surfaced": true,
+     "listed": 1,
+     "answer_mode": "extractive",
+     "cues": [
+      "reference:the first"
+     ],
+     "used": false,
+     "resolved": null
+    },
+    {
+     "index": 1,
+     "question": "The shadow too?",
+     "gold_follow_up": true,
+     "correct": true,
+     "surfaced": true,
+     "listed": 1,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    }
+   ]
+  },
+  {
+   "id": "mars-drill-days",
+   "without": [
+    {
+     "index": 0,
+     "question": "What will the team test next?",
+     "gold_follow_up": false,
+     "correct": true,
+     "surfaced": true,
+     "listed": 2,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    },
+    {
+     "index": 1,
+     "question": "How long will that take?",
+     "gold_follow_up": true,
+     "correct": false,
+     "surfaced": false,
+     "listed": 0,
+     "answer_mode": "abstained",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    }
+   ],
+   "with": [
+    {
+     "index": 0,
+     "question": "What will the team test next?",
+     "gold_follow_up": false,
+     "correct": true,
+     "surfaced": true,
+     "listed": 2,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    },
+    {
+     "index": 1,
+     "question": "How long will that take?",
+     "gold_follow_up": true,
+     "correct": false,
+     "surfaced": true,
+     "listed": 1,
+     "answer_mode": "abstained",
+     "cues": [
+      "demonstrative:that"
+     ],
+     "used": true,
+     "resolved": "How long will that take? (about: team, test)"
+    }
+   ]
+  },
+  {
+   "id": "pizza-flour-rest",
+   "without": [
+    {
+     "index": 0,
+     "question": "How much flour and water does the pizza dough need?",
+     "gold_follow_up": false,
+     "correct": true,
+     "surfaced": true,
+     "listed": 5,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    },
+    {
+     "index": 1,
+     "question": "And how long does it rest?",
+     "gold_follow_up": true,
+     "correct": true,
+     "surfaced": true,
+     "listed": 1,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    }
+   ],
+   "with": [
+    {
+     "index": 0,
+     "question": "How much flour and water does the pizza dough need?",
+     "gold_follow_up": false,
+     "correct": true,
+     "surfaced": true,
+     "listed": 5,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    },
+    {
+     "index": 1,
+     "question": "And how long does it rest?",
+     "gold_follow_up": true,
+     "correct": true,
+     "surfaced": true,
+     "listed": 1,
+     "answer_mode": "extractive",
+     "cues": [
+      "opener:and",
+      "pronoun:it"
+     ],
+     "used": false,
+     "resolved": null
+    }
+   ]
+  },
+  {
+   "id": "pizza-oven-bake",
+   "without": [
+    {
+     "index": 0,
+     "question": "How hot should the oven be for the pizza?",
+     "gold_follow_up": false,
+     "correct": true,
+     "surfaced": true,
+     "listed": 5,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    },
+    {
+     "index": 1,
+     "question": "How long do you bake it?",
+     "gold_follow_up": true,
+     "correct": true,
+     "surfaced": true,
+     "listed": 1,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    }
+   ],
+   "with": [
+    {
+     "index": 0,
+     "question": "How hot should the oven be for the pizza?",
+     "gold_follow_up": false,
+     "correct": true,
+     "surfaced": true,
+     "listed": 5,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    },
+    {
+     "index": 1,
+     "question": "How long do you bake it?",
+     "gold_follow_up": true,
+     "correct": true,
+     "surfaced": true,
+     "listed": 1,
+     "answer_mode": "extractive",
+     "cues": [
+      "pronoun:it"
+     ],
+     "used": false,
+     "resolved": null
+    }
+   ]
+  },
+  {
+   "id": "pizza-rest-where",
+   "without": [
+    {
+     "index": 0,
+     "question": "How long does the dough rest?",
+     "gold_follow_up": false,
+     "correct": true,
+     "surfaced": true,
+     "listed": 2,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    },
+    {
+     "index": 1,
+     "question": "Where should it rest?",
+     "gold_follow_up": true,
+     "correct": true,
+     "surfaced": true,
+     "listed": 1,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    }
+   ],
+   "with": [
+    {
+     "index": 0,
+     "question": "How long does the dough rest?",
+     "gold_follow_up": false,
+     "correct": true,
+     "surfaced": true,
+     "listed": 2,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    },
+    {
+     "index": 1,
+     "question": "Where should it rest?",
+     "gold_follow_up": true,
+     "correct": true,
+     "surfaced": true,
+     "listed": 1,
+     "answer_mode": "extractive",
+     "cues": [
+      "pronoun:it"
+     ],
+     "used": false,
+     "resolved": null
+    }
+   ]
+  },
+  {
+   "id": "pizza-stretch-bake",
+   "without": [
+    {
+     "index": 0,
+     "question": "What do you add after stretching the dough?",
+     "gold_follow_up": false,
+     "correct": true,
+     "surfaced": true,
+     "listed": 2,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    },
+    {
+     "index": 1,
+     "question": "And how long does it bake?",
+     "gold_follow_up": true,
+     "correct": true,
+     "surfaced": true,
+     "listed": 1,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    }
+   ],
+   "with": [
+    {
+     "index": 0,
+     "question": "What do you add after stretching the dough?",
+     "gold_follow_up": false,
+     "correct": true,
+     "surfaced": true,
+     "listed": 2,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    },
+    {
+     "index": 1,
+     "question": "And how long does it bake?",
+     "gold_follow_up": true,
+     "correct": true,
+     "surfaced": true,
+     "listed": 1,
+     "answer_mode": "extractive",
+     "cues": [
+      "opener:and",
+      "pronoun:it"
+     ],
+     "used": false,
+     "resolved": null
+    }
+   ]
+  },
+  {
+   "id": "pizza-oven-bake-time",
+   "without": [
+    {
+     "index": 0,
+     "question": "How hot should the oven be?",
+     "gold_follow_up": false,
+     "correct": true,
+     "surfaced": true,
+     "listed": 1,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    },
+    {
+     "index": 1,
+     "question": "What about the bake time?",
+     "gold_follow_up": true,
+     "correct": true,
+     "surfaced": true,
+     "listed": 1,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    }
+   ],
+   "with": [
+    {
+     "index": 0,
+     "question": "How hot should the oven be?",
+     "gold_follow_up": false,
+     "correct": true,
+     "surfaced": true,
+     "listed": 1,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    },
+    {
+     "index": 1,
+     "question": "What about the bake time?",
+     "gold_follow_up": true,
+     "correct": true,
+     "surfaced": true,
+     "listed": 1,
+     "answer_mode": "extractive",
+     "cues": [
+      "opener:what about"
+     ],
+     "used": false,
+     "resolved": null
+    }
+   ]
+  },
+  {
+   "id": "keynote-revenue-total",
+   "without": [
+    {
+     "index": 0,
+     "question": "How much did revenue grow this quarter?",
+     "gold_follow_up": false,
+     "correct": true,
+     "surfaced": true,
+     "listed": 1,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    },
+    {
+     "index": 1,
+     "question": "And what was the total?",
+     "gold_follow_up": true,
+     "correct": false,
+     "surfaced": false,
+     "listed": 0,
+     "answer_mode": "abstained",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    }
+   ],
+   "with": [
+    {
+     "index": 0,
+     "question": "How much did revenue grow this quarter?",
+     "gold_follow_up": false,
+     "correct": true,
+     "surfaced": true,
+     "listed": 1,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    },
+    {
+     "index": 1,
+     "question": "And what was the total?",
+     "gold_follow_up": true,
+     "correct": false,
+     "surfaced": true,
+     "listed": 1,
+     "answer_mode": "abstained",
+     "cues": [
+      "opener:and"
+     ],
+     "used": true,
+     "resolved": "And what was the total? (about: revenue, grow)"
+    }
+   ]
+  },
+  {
+   "id": "keynote-revenue-yoy",
+   "without": [
+    {
+     "index": 0,
+     "question": "How much did revenue grow this quarter?",
+     "gold_follow_up": false,
+     "correct": true,
+     "surfaced": true,
+     "listed": 1,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    },
+    {
+     "index": 1,
+     "question": "Year over year?",
+     "gold_follow_up": true,
+     "correct": true,
+     "surfaced": true,
+     "listed": 1,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    }
+   ],
+   "with": [
+    {
+     "index": 0,
+     "question": "How much did revenue grow this quarter?",
+     "gold_follow_up": false,
+     "correct": true,
+     "surfaced": true,
+     "listed": 1,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    },
+    {
+     "index": 1,
+     "question": "Year over year?",
+     "gold_follow_up": true,
+     "correct": true,
+     "surfaced": true,
+     "listed": 1,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    }
+   ]
+  },
+  {
+   "id": "keynote-csat-highest",
+   "without": [
+    {
+     "index": 0,
+     "question": "What customer satisfaction score was reached?",
+     "gold_follow_up": false,
+     "correct": true,
+     "surfaced": true,
+     "listed": 2,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    },
+    {
+     "index": 1,
+     "question": "Is that the highest ever?",
+     "gold_follow_up": true,
+     "correct": true,
+     "surfaced": true,
+     "listed": 1,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    }
+   ],
+   "with": [
+    {
+     "index": 0,
+     "question": "What customer satisfaction score was reached?",
+     "gold_follow_up": false,
+     "correct": true,
+     "surfaced": true,
+     "listed": 2,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    },
+    {
+     "index": 1,
+     "question": "Is that the highest ever?",
+     "gold_follow_up": true,
+     "correct": true,
+     "surfaced": true,
+     "listed": 1,
+     "answer_mode": "extractive",
+     "cues": [
+      "demonstrative:that"
+     ],
+     "used": false,
+     "resolved": null
+    }
+   ]
+  },
+  {
+   "id": "keynote-atlas-features",
+   "without": [
+    {
+     "index": 0,
+     "question": "When is the Atlas app launching?",
+     "gold_follow_up": false,
+     "correct": true,
+     "surfaced": true,
+     "listed": 1,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    },
+    {
+     "index": 1,
+     "question": "What features does it have?",
+     "gold_follow_up": true,
+     "correct": false,
+     "surfaced": false,
+     "listed": 0,
+     "answer_mode": "abstained",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    }
+   ],
+   "with": [
+    {
+     "index": 0,
+     "question": "When is the Atlas app launching?",
+     "gold_follow_up": false,
+     "correct": true,
+     "surfaced": true,
+     "listed": 1,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    },
+    {
+     "index": 1,
+     "question": "What features does it have?",
+     "gold_follow_up": true,
+     "correct": false,
+     "surfaced": true,
+     "listed": 1,
+     "answer_mode": "abstained",
+     "cues": [
+      "pronoun:it"
+     ],
+     "used": true,
+     "resolved": "What features does it have? (about: atlas, app)"
+    }
+   ]
+  },
+  {
+   "id": "keynote-hiring-where",
+   "without": [
+    {
+     "index": 0,
+     "question": "How many engineers are being hired?",
+     "gold_follow_up": false,
+     "correct": true,
+     "surfaced": true,
+     "listed": 1,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    },
+    {
+     "index": 1,
+     "question": "Where?",
+     "gold_follow_up": true,
+     "correct": false,
+     "surfaced": false,
+     "listed": 0,
+     "answer_mode": "abstained",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    }
+   ],
+   "with": [
+    {
+     "index": 0,
+     "question": "How many engineers are being hired?",
+     "gold_follow_up": false,
+     "correct": true,
+     "surfaced": true,
+     "listed": 1,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    },
+    {
+     "index": 1,
+     "question": "Where?",
+     "gold_follow_up": true,
+     "correct": true,
+     "surfaced": true,
+     "listed": 1,
+     "answer_mode": "extractive",
+     "cues": [
+      "no_topic"
+     ],
+     "used": true,
+     "resolved": "Where? (about: engineers, hired)"
+    }
+   ]
+  },
+  {
+   "id": "keynote-substitution",
+   "without": [
+    {
+     "index": 0,
+     "question": "How much did revenue grow this quarter?",
+     "gold_follow_up": false,
+     "correct": true,
+     "surfaced": true,
+     "listed": 1,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    },
+    {
+     "index": 1,
+     "question": "And what about customer satisfaction?",
+     "gold_follow_up": true,
+     "correct": true,
+     "surfaced": true,
+     "listed": 1,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    }
+   ],
+   "with": [
+    {
+     "index": 0,
+     "question": "How much did revenue grow this quarter?",
+     "gold_follow_up": false,
+     "correct": true,
+     "surfaced": true,
+     "listed": 1,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    },
+    {
+     "index": 1,
+     "question": "And what about customer satisfaction?",
+     "gold_follow_up": true,
+     "correct": true,
+     "surfaced": true,
+     "listed": 1,
+     "answer_mode": "extractive",
+     "cues": [
+      "opener:and"
+     ],
+     "used": false,
+     "resolved": null
+    }
+   ]
+  },
+  {
+   "id": "switch-after-pizza",
+   "without": [
+    {
+     "index": 0,
+     "question": "How hot should the oven be for the pizza?",
+     "gold_follow_up": false,
+     "correct": true,
+     "surfaced": true,
+     "listed": 5,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    },
+    {
+     "index": 1,
+     "question": "Where did the rover land?",
+     "gold_follow_up": false,
+     "correct": true,
+     "surfaced": true,
+     "listed": 5,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    },
+    {
+     "index": 2,
+     "question": "What customer satisfaction score was reached?",
+     "gold_follow_up": false,
+     "correct": true,
+     "surfaced": true,
+     "listed": 2,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    }
+   ],
+   "with": [
+    {
+     "index": 0,
+     "question": "How hot should the oven be for the pizza?",
+     "gold_follow_up": false,
+     "correct": true,
+     "surfaced": true,
+     "listed": 5,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    },
+    {
+     "index": 1,
+     "question": "Where did the rover land?",
+     "gold_follow_up": false,
+     "correct": true,
+     "surfaced": true,
+     "listed": 5,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    },
+    {
+     "index": 2,
+     "question": "What customer satisfaction score was reached?",
+     "gold_follow_up": false,
+     "correct": true,
+     "surfaced": true,
+     "listed": 2,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    }
+   ]
+  },
+  {
+   "id": "switch-after-mars",
+   "without": [
+    {
+     "index": 0,
+     "question": "Where did the rover land?",
+     "gold_follow_up": false,
+     "correct": true,
+     "surfaced": true,
+     "listed": 5,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    },
+    {
+     "index": 1,
+     "question": "How long does it take to bake the pizza?",
+     "gold_follow_up": false,
+     "correct": true,
+     "surfaced": true,
+     "listed": 5,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    },
+    {
+     "index": 2,
+     "question": "What does this video say about the heat shield?",
+     "gold_follow_up": false,
+     "correct": true,
+     "surfaced": true,
+     "listed": 1,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    }
+   ],
+   "with": [
+    {
+     "index": 0,
+     "question": "Where did the rover land?",
+     "gold_follow_up": false,
+     "correct": true,
+     "surfaced": true,
+     "listed": 5,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    },
+    {
+     "index": 1,
+     "question": "How long does it take to bake the pizza?",
+     "gold_follow_up": false,
+     "correct": true,
+     "surfaced": true,
+     "listed": 5,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    },
+    {
+     "index": 2,
+     "question": "What does this video say about the heat shield?",
+     "gold_follow_up": false,
+     "correct": true,
+     "surfaced": true,
+     "listed": 1,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    }
+   ]
+  },
+  {
+   "id": "switch-after-keynote",
+   "without": [
+    {
+     "index": 0,
+     "question": "How many engineers are being hired?",
+     "gold_follow_up": false,
+     "correct": true,
+     "surfaced": true,
+     "listed": 1,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    },
+    {
+     "index": 1,
+     "question": "Which cities are the new engineers being hired in?",
+     "gold_follow_up": false,
+     "correct": true,
+     "surfaced": true,
+     "listed": 1,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    },
+    {
+     "index": 2,
+     "question": "Also, how fast did the rover enter the atmosphere?",
+     "gold_follow_up": false,
+     "correct": true,
+     "surfaced": true,
+     "listed": 5,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    }
+   ],
+   "with": [
+    {
+     "index": 0,
+     "question": "How many engineers are being hired?",
+     "gold_follow_up": false,
+     "correct": true,
+     "surfaced": true,
+     "listed": 1,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    },
+    {
+     "index": 1,
+     "question": "Which cities are the new engineers being hired in?",
+     "gold_follow_up": false,
+     "correct": true,
+     "surfaced": true,
+     "listed": 1,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    },
+    {
+     "index": 2,
+     "question": "Also, how fast did the rover enter the atmosphere?",
+     "gold_follow_up": false,
+     "correct": true,
+     "surfaced": true,
+     "listed": 5,
+     "answer_mode": "extractive",
+     "cues": [],
+     "used": false,
+     "resolved": null
+    }
+   ]
+  }
+ ]
+}

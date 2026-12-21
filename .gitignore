@@ -11,4 +11,6 @@ node_modules/
 cookies.txt
 evals/results/*.json
 evals/results/*.md
+# user feedback and review candidates contain (redacted) questions: never commit them
+evals/results/*.jsonl
 !evals/results/.gitkeep

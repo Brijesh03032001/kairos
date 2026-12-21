@@ -23,6 +23,7 @@ CAVEATS = [
     "The red-team patterns were improved while looking at the same attack families they are scored on, so the 'after' numbers measure coverage of known evasions, not an adaptive attacker.",
     "Paraphrased instructions with no trigger words are not stopped by keyword patterns; the optional classifier, the evidence-only prompt and claim verification are the defences there.",
     "NLI verification reads relationships between words but is not a proof: reversed causes (A caused B vs B caused A) are a measured gap.",
+    "The memory evaluation uses a 3-video fictional corpus and dialogues written by the resolver's author, with cue rules tuned on a separate set of probe questions: it shows the mechanism and the no-harm property, not accuracy on real conversations.",
 ]
 
 
@@ -129,6 +130,31 @@ def _guardrails(base: Optional[Path]) -> Optional[dict]:
     }
 
 
+def _memory_run(report: Optional[dict]) -> Optional[dict]:
+    if not report:
+        return None
+    keep = ("turns", "correct_without_memory", "correct_with_memory", "surfaced_without_memory", "surfaced_with_memory",
+            "fixed", "broken", "still_wrong", "moments_listed_per_turn")
+    detection = report.get("detection") or {}
+    return {
+        "configuration": report.get("configuration"),
+        "dialogues": report.get("dialogues"),
+        "turns": report.get("turns"),
+        "follow_up_turns": {k: (report.get("follow_up_turns") or {}).get(k) for k in keep},
+        "standalone_turns": {k: (report.get("standalone_turns_after_history") or {}).get(k) for k in keep},
+        "detection": {k: detection.get(k) for k in ("precision", "recall", "false_positives", "missed")},
+        "dialogues_fully_correct": report.get("dialogues_fully_correct"),
+    }
+
+
+def _memory(base: Optional[Path]) -> Optional[dict]:
+    runs = {
+        "lexical": _memory_run(_load("memory_demo.json", base)),
+        "with_semantic_signal": _memory_run(_load("memory_demo_semantic.json", base)),
+    }
+    return runs if any(runs.values()) else None
+
+
 def summary(base: Optional[Path] = None) -> dict[str, Any]:
     """Everything the evaluation screens show, from the committed baselines."""
     base = base or baselines_dir()
@@ -136,7 +162,8 @@ def summary(base: Optional[Path] = None) -> dict[str, Any]:
         "hallucination": _verifier(_load("verifier_nli.json", base)),
         "answer_layer": _answer_layer(_load("rag_demo_extractive.json", base)),
         "guardrails": _guardrails(base),
+        "memory": _memory(base),
         "caveats": CAVEATS,
     }
-    doc["available"] = any(doc[k] for k in ("hallucination", "answer_layer", "guardrails"))
+    doc["available"] = any(doc[k] for k in ("hallucination", "answer_layer", "guardrails", "memory"))
     return doc

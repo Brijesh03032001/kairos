@@ -77,6 +77,12 @@ def load_cases(path: Path) -> list[RagCase]:
             continue
         try:
             row = json.loads(line)
+            if row.get("status") == "needs_review":
+                # A candidate written by scripts/feedback_to_eval.py: a lead from a user, not a labelled case.
+                raise ValueError(
+                    f"Invalid case on line {number}: {row.get('id')!r} is still marked needs_review. "
+                    "Decide its kind and expectations, then delete the status field"
+                )
             case = RagCase(
                 case_id=str(row["id"]),
                 kind=str(row["kind"]),

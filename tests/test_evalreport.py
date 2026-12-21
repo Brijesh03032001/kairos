@@ -17,8 +17,8 @@ def client():
 def test_the_shipped_baselines_produce_every_section(client):
     data = client.get("/evals/summary").json()
     assert data["available"] is True
-    assert set(data) >= {"hallucination", "answer_layer", "guardrails", "caveats", "available"}
-    assert len(data["caveats"]) >= 4 and any("small" in c for c in data["caveats"])
+    assert set(data) >= {"hallucination", "answer_layer", "guardrails", "memory", "caveats", "available"}
+    assert len(data["caveats"]) >= 5 and any("small" in c for c in data["caveats"])
 
 
 def test_hallucination_section_keeps_the_intervals_and_names_the_known_gap(client):
@@ -54,10 +54,21 @@ def test_missing_or_corrupt_files_degrade_to_none_not_errors(tmp_path):
     (tmp_path / "rag_demo_extractive.json").write_text(json.dumps(["not", "a", "dict"]))
     doc = evalreport.summary(tmp_path)
     assert doc["available"] is False
-    assert doc["hallucination"] is None and doc["answer_layer"] is None and doc["guardrails"] is None
+    assert doc["hallucination"] is None and doc["answer_layer"] is None and doc["guardrails"] is None and doc["memory"] is None
     assert doc["caveats"]  # the honesty notes are always there
 
 
 def test_the_directory_can_be_overridden(monkeypatch, tmp_path, client):
     monkeypatch.setenv("EVAL_BASELINES_DIR", str(tmp_path))
     assert client.get("/evals/summary").json()["available"] is False
+
+
+def test_memory_section_reports_the_no_harm_property_and_both_retrieval_configurations(client):
+    memory = client.get("/evals/summary").json()["memory"]
+    lexical, semantic = memory["lexical"], memory["with_semantic_signal"]
+    assert lexical["configuration"]["semantic_signal"] is False and semantic["configuration"]["semantic_signal"] is True
+    for run in (lexical, semantic):
+        assert run["follow_up_turns"]["broken"] == [] and run["standalone_turns"]["broken"] == []  # memory never made an answer worse
+        assert run["detection"]["false_positives"] == [] and {"k", "n", "lo", "hi"} <= set(run["detection"]["precision"])
+    assert lexical["follow_up_turns"]["surfaced_with_memory"]["rate"] > lexical["follow_up_turns"]["surfaced_without_memory"]["rate"]
+    assert "Where?" in lexical["follow_up_turns"]["fixed"] and lexical["follow_up_turns"]["still_wrong"]  # misses are reported, not hidden

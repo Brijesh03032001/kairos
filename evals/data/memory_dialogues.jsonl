@@ -1,0 +1,19 @@
+{"id": "mars-site-why", "turns": [{"q": "Where did the rover land?", "expect": ["Jezero"]}, {"q": "Why was it chosen?", "follow_up": true, "expect": ["ancient lake"]}]}
+{"id": "mars-speed-shield", "turns": [{"q": "How fast was the rover going when it entered the atmosphere?", "expect": ["12000"]}, {"q": "And how hot does the heat shield get?", "follow_up": false, "expect": ["1000"]}]}
+{"id": "mars-parachute-altitude", "turns": [{"q": "When does the parachute open?", "expect": ["11 kilometers"]}, {"q": "How high up is that?", "follow_up": true, "expect": ["11 kilometers"]}]}
+{"id": "mars-image-shadow", "turns": [{"q": "What did the first image show?", "expect": ["flat rocky plain"]}, {"q": "The shadow too?", "follow_up": true, "expect": ["shadow"]}]}
+{"id": "mars-drill-days", "turns": [{"q": "What will the team test next?", "expect": ["sample drill"]}, {"q": "How long will that take?", "follow_up": true, "expect": ["11 days"]}]}
+{"id": "pizza-flour-rest", "turns": [{"q": "How much flour and water does the pizza dough need?", "expect": ["500", "320"]}, {"q": "And how long does it rest?", "follow_up": true, "expect": ["24 hours"]}]}
+{"id": "pizza-oven-bake", "turns": [{"q": "How hot should the oven be for the pizza?", "expect": ["270"]}, {"q": "How long do you bake it?", "follow_up": true, "expect": ["90 seconds"]}]}
+{"id": "pizza-rest-where", "turns": [{"q": "How long does the dough rest?", "expect": ["24 hours"]}, {"q": "Where should it rest?", "follow_up": true, "expect": ["refrigerator"]}]}
+{"id": "pizza-stretch-bake", "turns": [{"q": "What do you add after stretching the dough?", "expect": ["tomatoes"]}, {"q": "And how long does it bake?", "follow_up": true, "expect": ["90 seconds"]}]}
+{"id": "pizza-oven-bake-time", "turns": [{"q": "How hot should the oven be?", "expect": ["270"]}, {"q": "What about the bake time?", "follow_up": true, "expect": ["90 seconds"]}]}
+{"id": "keynote-revenue-total", "turns": [{"q": "How much did revenue grow this quarter?", "expect": ["34 percent"]}, {"q": "And what was the total?", "follow_up": true, "expect": ["4.2 million"]}]}
+{"id": "keynote-revenue-yoy", "turns": [{"q": "How much did revenue grow this quarter?", "expect": ["34 percent"]}, {"q": "Year over year?", "follow_up": true, "expect": ["year over year"]}]}
+{"id": "keynote-csat-highest", "turns": [{"q": "What customer satisfaction score was reached?", "expect": ["92"]}, {"q": "Is that the highest ever?", "follow_up": true, "expect": ["company history"]}]}
+{"id": "keynote-atlas-features", "turns": [{"q": "When is the Atlas app launching?", "expect": ["January"]}, {"q": "What features does it have?", "follow_up": true, "expect": ["offline mode"]}]}
+{"id": "keynote-hiring-where", "turns": [{"q": "How many engineers are being hired?", "expect": ["40"]}, {"q": "Where?", "follow_up": true, "expect": ["Phoenix"]}]}
+{"id": "keynote-substitution", "turns": [{"q": "How much did revenue grow this quarter?", "expect": ["34 percent"]}, {"q": "And what about customer satisfaction?", "follow_up": true, "expect": ["92"]}]}
+{"id": "switch-after-pizza", "turns": [{"q": "How hot should the oven be for the pizza?", "expect": ["270"]}, {"q": "Where did the rover land?", "follow_up": false, "expect": ["Jezero"]}, {"q": "What customer satisfaction score was reached?", "follow_up": false, "expect": ["92"]}]}
+{"id": "switch-after-mars", "turns": [{"q": "Where did the rover land?", "expect": ["Jezero"]}, {"q": "How long does it take to bake the pizza?", "follow_up": false, "expect": ["90 seconds"]}, {"q": "What does this video say about the heat shield?", "follow_up": false, "expect": ["1000"]}]}
+{"id": "switch-after-keynote", "turns": [{"q": "How many engineers are being hired?", "expect": ["40"]}, {"q": "Which cities are the new engineers being hired in?", "follow_up": false, "expect": ["Toronto"]}, {"q": "Also, how fast did the rover enter the atmosphere?", "follow_up": false, "expect": ["12000"]}]}

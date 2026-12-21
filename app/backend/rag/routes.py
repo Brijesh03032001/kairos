@@ -7,18 +7,20 @@ import threading
 import uuid
 from typing import Any, Callable, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Path, Request
 
 from . import demo
 from .embeddings import EMBEDDING_CATALOG, get_semantic_embedder, semantic_status
 from .entailment import EntailmentChecker, entailment_status, get_entailment_checker
 from .generation import AnthropicLLM, LLMClient, get_llm
 from . import evalreport, injection_model
+from .feedback import REASONS, AnswerLog, FeedbackLog, FeedbackUnavailable, UnknownRequest, feedback_enabled
 from .guardrails import GUARDRAIL_POLICY, check_query
 from .media import pretty_time, source_link, thumbnail_url
+from .memory import SESSION_ID_PATTERN, ConversationMemory, MemoryConfig
 from .ratelimit import rate_limited
 from .retrieval import ALL_SIGNALS, HybridRetriever, RetrievalConfig, get_reranker
-from .schemas import AskRequest, AskResponse
+from .schemas import AskRequest, AskResponse, FeedbackRequest
 from .service import AskService, RetrievalUnavailable
 from .store import AtlasStore, Store
 
@@ -37,6 +39,9 @@ class Runtime:
         self.semantic: Any = _UNSET
         self.reranker: Any = _UNSET
         self.entailment: Any = _UNSET
+        self.memory: Any = _UNSET
+        self.answers: Any = _UNSET
+        self.feedback: Any = _UNSET
         self.config = RetrievalConfig()
         self._demo_store: Optional[Store] = None
         self._lock = threading.Lock()
@@ -60,6 +65,22 @@ class Runtime:
         if self.entailment is _UNSET:
             self.entailment = get_entailment_checker()
         return self.entailment
+
+    def get_memory(self) -> ConversationMemory:
+        if self.memory is _UNSET:
+            self.memory = ConversationMemory(config=MemoryConfig.from_env())
+        self.memory.llm = self.get_llm()  # only used for MEMORY_REWRITE=llm; follows test/runtime overrides
+        return self.memory
+
+    def get_answers(self) -> AnswerLog:
+        if self.answers is _UNSET:
+            self.answers = AnswerLog()
+        return self.answers
+
+    def get_feedback(self) -> FeedbackLog:
+        if self.feedback is _UNSET:
+            self.feedback = FeedbackLog(self.get_answers())
+        return self.feedback
 
     def get_store(self) -> Store:
         if self.store is not None:
@@ -96,12 +117,48 @@ def _request_id(request: Request) -> str:
 def ask(req: AskRequest, request: Request):
     """Grounded question answering over indexed videos (citations, verification, abstention)."""
     service = AskService(
-        runtime.make_retriever, llm=runtime.get_llm(), entailment=runtime.get_entailment(), config=runtime.config
+        runtime.make_retriever,
+        llm=runtime.get_llm(),
+        entailment=runtime.get_entailment(),
+        config=runtime.config,
+        memory=runtime.get_memory(),
     )
     try:
-        return service.ask(req, _request_id(request))
+        response = service.ask(req, _request_id(request))
     except RetrievalUnavailable:
         raise HTTPException(status_code=503, detail="Search backend unavailable. Please try again shortly.")
+    if feedback_enabled():
+        runtime.get_answers().remember(response)  # so the user can rate this answer afterwards
+    return response
+
+
+@router.get("/memory/{session_id}", dependencies=[Depends(rate_limited("memory", "60/min"))])
+def show_memory(session_id: str = Path(pattern=SESSION_ID_PATTERN)):
+    """What a conversation remembers: the user's own (PII-redacted) questions, nothing else."""
+    snapshot = runtime.get_memory().snapshot(session_id)
+    if snapshot is None:
+        raise HTTPException(status_code=404, detail="No such session. It may have expired or been forgotten.")
+    return {"ok": True, **snapshot}
+
+
+@router.delete("/memory/{session_id}", dependencies=[Depends(rate_limited("memory", "60/min"))])
+def forget_memory(session_id: str = Path(pattern=SESSION_ID_PATTERN)):
+    """Erase a conversation's memory now. Idempotent."""
+    return {"ok": True, "forgotten": runtime.get_memory().forget(session_id)}
+
+
+@router.post("/feedback", dependencies=[Depends(rate_limited("feedback", "30/min"))])
+def submit_feedback(req: FeedbackRequest):
+    """Rate an answer. The record is built from this server's own copy of the answer; see feedback.py."""
+    if not feedback_enabled():
+        raise HTTPException(status_code=404, detail="Feedback is switched off on this server.")
+    try:
+        outcome = runtime.get_feedback().submit(req.request_id, req.rating, req.reason, req.comment)
+    except UnknownRequest:
+        raise HTTPException(status_code=404, detail="Unknown or expired answer id; feedback can only rate a recent answer from this server.")
+    except FeedbackUnavailable:
+        raise HTTPException(status_code=503, detail="Feedback could not be stored right now.")
+    return {"ok": True, **outcome}
 
 
 def hybrid_search(
@@ -189,5 +246,7 @@ def pipeline_info():
         },
         "verification": {"nli": entailment_status(runtime.get_entailment())},
         "injection_detector": injection_model.status(),
+        "memory": runtime.get_memory().status(),
+        "feedback": {"enabled": feedback_enabled(), "reasons": list(REASONS)},
         "guardrails": GUARDRAIL_POLICY,
     }

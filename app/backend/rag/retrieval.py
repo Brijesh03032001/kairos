@@ -30,7 +30,7 @@ from typing import Callable, Iterable, Optional, Sequence
 
 from .guardrails import strip_redactions
 from .store import Store
-from .text import BM25, index_text, tokenize
+from .text import BM25, CONTEXT_WEIGHT, index_text, tokenize
 
 CLIP_SIGNALS = ("fused", "visual", "transcript", "ocr")
 SIGNAL_PATHS = {
@@ -247,11 +247,13 @@ def compute_confidence(
     *,
     families_with_results: int,
     config: RetrievalConfig,
+    context_tokens: Sequence[str] = (),
 ) -> float:
     """Blend of three independent kinds of evidence, each in [0, 1].
 
     dense      raw cosine mapped through per-signal anchors (visual, semantic only)
-    lexical    share of the query's content words found in the moment's text
+    lexical    share of the query's content words found in the moment's text (words carried over from
+               earlier turns of a conversation, ``context_tokens``, count a quarter as much)
     agreement  share of result-bearing evidence families (visual / CLIP-text / semantic /
                lexical) that ranked the moment in their top-N
     rerank     sigmoid(cross-encoder logit), when a reranker ran
@@ -273,8 +275,11 @@ def compute_confidence(
 
     if query_tokens:
         text_tokens = set(tokenize(index_text({"title": hit.title, "text_context": hit.transcript, "ocr_text": hit.ocr_text})))
-        distinct = set(query_tokens)
-        parts["lexical"] = (len(distinct & text_tokens) / len(distinct), weights["lexical"])
+        context = set(context_tokens)
+        own = set(query_tokens) - context
+        weight_total = len(own) + CONTEXT_WEIGHT * len(context)
+        found = len(own & text_tokens) + CONTEXT_WEIGHT * len(context & text_tokens)
+        parts["lexical"] = (found / weight_total, weights["lexical"])
 
     if families_with_results >= 2:
         found = {
@@ -340,13 +345,19 @@ class HybridRetriever:
         top_k: int = 10,
         sources: Optional[list[str]] = None,
         signals: Optional[Iterable[str]] = None,
+        context: str = "",
     ) -> Retrieval:
+        """``context``: words in ``query`` that came from earlier turns of a conversation (see memory.py).
+
+        They help find the moment but are not what the user asked, so they weigh a quarter as much in the confidence.
+        """
         cfg = self.config
         t_start = time.perf_counter()
         timings: dict[str, float] = {}
         # "[REDACTED_EMAIL]" placeholders protect privacy but would dilute lexical/semantic matching.
         query = strip_redactions(query)
         query_tokens = tokenize(query)
+        context_tokens = [t for t in tokenize(context) if t in set(query_tokens)] if context else []
         query_type, weights = route_query(query)
         runnable, signal_errors = self._plan(signals)
         pool_size = max(cfg.pool, top_k * 3)
@@ -439,7 +450,9 @@ class HybridRetriever:
 
         n_families = len({SIGNAL_FAMILY[s] for s in signals_with_results})
         for hit in moments:
-            hit.confidence = compute_confidence(hit, query_tokens, families_with_results=n_families, config=cfg)
+            hit.confidence = compute_confidence(
+                hit, query_tokens, families_with_results=n_families, config=cfg, context_tokens=context_tokens
+            )
         moments = moments[:top_k]
         timings["total"] = round((time.perf_counter() - t_start) * 1000, 1)
 

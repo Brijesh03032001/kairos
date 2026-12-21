@@ -28,6 +28,18 @@ class AskRequest(BaseModel):
     min_confidence: Optional[float] = Field(
         default=None, ge=0.0, le=1.0, description="Override the abstention threshold for this request"
     )
+    session_id: Optional[str] = Field(
+        default=None,
+        pattern=r"^[A-Za-z0-9_-]{16,64}$",
+        description="Continue a conversation: the id returned in `memory.session_id` of an earlier answer",
+    )
+    remember: bool = Field(
+        default=False,
+        description=(
+            "Keep this question (PII-redacted, never the answer) for a short time so follow-ups such as 'and the "
+            "second one?' can be understood. Implied by `session_id`. Without either, the request is stateless."
+        ),
+    )
 
 
 class Citation(BaseModel):
@@ -77,3 +89,18 @@ class AskResponse(BaseModel):
     guardrails: dict[str, Any]
     llm: Optional[dict[str, Any]] = None
     timings_ms: dict[str, float] = {}
+    # Present only when the client asked for memory: the session id, and how (if at all) a follow-up was re-read.
+    memory: Optional[dict[str, Any]] = None
+
+
+FeedbackReason = Literal[
+    "wrong_answer", "missing_or_wrong_citation", "should_have_answered", "should_have_abstained",
+    "blocked_wrongly", "unsafe_or_leaky", "other",
+]
+
+
+class FeedbackRequest(BaseModel):
+    request_id: str = Field(min_length=4, max_length=64, pattern=r"^[A-Za-z0-9_-]+$", description="`request_id` of an answer this server gave")
+    rating: Literal["up", "down"]
+    reason: Optional[FeedbackReason] = Field(default=None, description="Why the answer was not good (down-votes only)")
+    comment: Optional[str] = Field(default=None, max_length=300, description="Optional note; PII is redacted before it is stored")
