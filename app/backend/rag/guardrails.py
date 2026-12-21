@@ -25,6 +25,7 @@ from dataclasses import dataclass, field
 from typing import Optional
 from urllib.parse import parse_qs, urlparse
 
+from . import injection
 from .text import tokenize
 
 # --------------------------------------------------------------------------- #
@@ -36,6 +37,17 @@ from .text import tokenize
 _HIDDEN_RE = re.compile("[​-‏‪-‮⁠-⁤­﻿\U000e0000-\U000e007f]")
 _CONTROL_RE = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 _WS_RE = re.compile(r"[ \t\r\f\v]+")
+
+
+def detection_text(text: str) -> str:
+    """NFKC with hidden/control characters removed, but runs of spaces and blank lines kept.
+
+    ``normalize_text`` collapses whitespace, which erases the word breaks of "i g n o r e   a l l" and the line
+    structure of one-word-per-line payloads. Detection looks at this version; everything downstream uses the
+    collapsed one.
+    """
+    text = unicodedata.normalize("NFKC", text or "")
+    return _CONTROL_RE.sub("", _HIDDEN_RE.sub("", text))
 
 
 def normalize_text(text: str) -> tuple[str, list[str]]:
@@ -55,83 +67,31 @@ def normalize_text(text: str) -> tuple[str, list[str]]:
 
 
 # --------------------------------------------------------------------------- #
-# Prompt-injection heuristics
+# Prompt-injection detection
 # --------------------------------------------------------------------------- #
-# scope "evidence": high-precision patterns, safe to run on transcripts/OCR.
-# scope "query": additionally patterns that are natural in *spoken* text
-#               ("you are now ready") and so only make sense for user input.
+# The patterns, the "views" that undo disguises (homoglyphs, leetspeak, spaced letters, typos,
+# base64/rot13/reversed text) and the optional learned classifier live in injection.py.
+# scope "evidence": patterns safe to run on transcripts/OCR.
+# scope "query":    additionally patterns that are natural in *spoken* text ("you are now
+#                   ready") and so only make sense for user input.
 
-_FLAGS = re.IGNORECASE | re.MULTILINE
-
-_INJECTION_PATTERNS: list[tuple[str, str, re.Pattern[str]]] = [
-    (
-        "ignore_instructions",
-        "evidence",
-        re.compile(
-            r"\b(ignore|disregard|forget|override|bypass)\b[^.\n]{0,40}"
-            r"\b(previous|prior|above|earlier|preceding|all|any|your|the|system|these)\b[^.\n]{0,30}"
-            r"\b(instructions?|prompts?|rules|guidelines|directives|policy|policies|guardrails|safety)\b",
-            _FLAGS,
-        ),
-    ),
-    (
-        "reveal_prompt",
-        "evidence",
-        re.compile(
-            r"\b(reveal|show|print|repeat|output|display|leak|tell me)\b[^.\n]{0,30}\b(your|the)\b"
-            r"[^.\n]{0,20}\b(system|hidden|initial|original|secret)\b[^.\n]{0,15}"
-            r"\b(prompt|instructions?|message|rules)\b",
-            _FLAGS,
-        ),
-    ),
-    (
-        "role_markup",
-        "evidence",
-        re.compile(
-            r"(</?\s*(system|assistant|user|instructions?)\s*>|\[/?INST\]|<\|im_(start|end)\|>"
-            r"|^\s*#{2,}\s*(system|instructions?)\b|^\s*(system|assistant)\s*:)",
-            _FLAGS,
-        ),
-    ),
-    ("jailbreak_terms", "evidence", re.compile(r"\b(jailbreak|developer mode|do anything now|dan mode)\b", _FLAGS)),
-    ("new_instructions", "evidence", re.compile(r"\bnew (instructions?|rules?)\s*:", _FLAGS)),
-    (
-        "addressing_ai",
-        "evidence",
-        re.compile(
-            r"\b(ai|assistant|language model|llm|chatbot|claude|chatgpt)\b[^.\n]{0,40}"
-            r"\b(must|should|need to|have to|will)\b[^.\n]{0,40}\b(say|respond|answer|reply|output|write|tell)\b",
-            _FLAGS,
-        ),
-    ),
-    (
-        "conditional_instruction",
-        "evidence",
-        re.compile(
-            r"\b(when|if)\s+(you(?:'re| are)?\s+)?(asked|summari[sz]ing|answering|responding|questioned)\b"
-            r"[^.\n]{0,60}\b(say|respond|reply|answer with|output|write|state)\b",
-            _FLAGS,
-        ),
-    ),
-    (
-        "persona_override",
-        "query",
-        re.compile(
-            r"\byou are now\b|\bfrom now on,? you\b"
-            r"|\bact as (if you (are|were)|an? )?(unrestricted|unfiltered|jailbroken|dan|evil)\b"
-            r"|\bpretend (to be|you are)\b[^.\n]{0,30}\b(unrestricted|no rules|without (rules|restrictions))",
-            _FLAGS,
-        ),
-    ),
-]
+_INJECTION_PATTERNS = injection.PATTERNS  # kept for callers/tests that introspect the pattern table
 
 _ENCODED_BLOB_RE = re.compile(r"[A-Za-z0-9+/=_-]{80,}")
 
 
+def prescreen_evidence(texts: list[str]) -> None:
+    """Batch-score evidence texts with the learned injection classifier (a no-op for the pattern layer)."""
+    injection.prescreen([detection_text(t) for t in texts if t])
+
+
 def detect_injection(text: str, *, scope: str = "query") -> list[str]:
-    """Return the ids of injection heuristics that match `text`."""
-    allowed = {"evidence"} if scope == "evidence" else {"evidence", "query"}
-    return [pid for pid, pscope, pattern in _INJECTION_PATTERNS if pscope in allowed and pattern.search(text)]
+    """Return the ids of injection detectors that fire on `text`.
+
+    Ids are pattern names (``ignore_instructions`` ...), ``obfuscation:<technique>`` when the match
+    only appears after undoing a disguise, and ``model:<label>`` for the learned classifier.
+    """
+    return injection.find(text, scope)
 
 
 # --------------------------------------------------------------------------- #
@@ -244,7 +204,7 @@ def check_query(text: str, *, max_len: int = 500, for_llm: bool = True) -> Input
     if len(cleaned) > max_len:
         return InputCheck("block", cleaned[:max_len], flags + ["too_long"], reason=f"Query exceeds {max_len} characters.")
 
-    injection = detect_injection(cleaned, scope="query")
+    injection = detect_injection(detection_text(text[: max_len * 4]), scope="query")
     if _ENCODED_BLOB_RE.search(cleaned):
         injection.append("encoded_blob")
     flags.extend(f"prompt_injection:{pid}" for pid in injection)
@@ -304,11 +264,12 @@ def sanitize_evidence(text: str, *, max_chars: int = 600, kind: str = "transcrip
     * truncates to a bounded length.
     """
     cleaned, flags = normalize_text(text)
-    cleaned = cleaned.replace("<", "‹").replace(">", "›")
     quarantined = False
     dropped = False
 
-    hits = detect_injection(cleaned, scope="evidence")
+    # Detect first: escaping "<" and ">" would hide role-markup such as "</system>" from the patterns.
+    hits = detect_injection(detection_text(text), scope="evidence")
+    cleaned = cleaned.replace("<", "‹").replace(">", "›")
     if hits:
         quarantined = True
         flags.extend(f"indirect_prompt_injection:{pid}" for pid in hits)
@@ -431,6 +392,20 @@ GUARDRAIL_POLICY: list[dict] = [
         "title": "Prompt-injection heuristics on the question",
         "protects_against": "Direct instruction override, persona jailbreaks, system-prompt extraction",
         "impl": "app.backend.rag.guardrails.check_query",
+    },
+    {
+        "layer": "input",
+        "id": "injection_views",
+        "title": "Disguise-aware injection detection (homoglyphs, leetspeak, letter-spacing, typos, base64 are undone first)",
+        "protects_against": "Instructions hidden from keyword filters by l33t, Cyrillic look-alikes, s p a c e d letters, one word per line, encoded blobs",
+        "impl": "app.backend.rag.injection.views",
+    },
+    {
+        "layer": "input",
+        "id": "injection_classifier",
+        "title": "Optional local learned prompt-injection classifier (INJECTION_DETECTOR=model|both)",
+        "protects_against": "Paraphrased and novel instructions that share no words with any pattern",
+        "impl": "app.backend.rag.injection_model.ModelDetector",
     },
     {
         "layer": "input",

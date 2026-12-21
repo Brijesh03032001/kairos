@@ -30,7 +30,7 @@ from .generation import (
     extractive_answer,
     parse_answer,
 )
-from .guardrails import check_output, check_query, sanitize_evidence, strip_redactions
+from .guardrails import check_output, check_query, prescreen_evidence, sanitize_evidence, strip_redactions
 from .media import source_link, thumbnail_url
 from .models import EvidenceItem, SentenceDraft
 from .retrieval import HybridRetriever, Retrieval, RetrievalConfig
@@ -58,6 +58,8 @@ def build_evidence(retrieval: Retrieval, limit: int) -> tuple[list[EvidenceItem]
     """Apply the evidence guardrail to retrieved moments and number them M1..Mn."""
     items: list[EvidenceItem] = []
     stats = {"quarantined": 0, "dropped_asr_boilerplate": 0, "dropped_neighbour_frames": 0, "flags": []}
+    # With the learned injection classifier enabled, score every text in a few batches up front (a no-op otherwise).
+    prescreen_evidence([text for hit in retrieval.hits[:limit] for text in (hit.transcript, hit.own_ocr, hit.title, *hit.neighbour_ocr)])
     for hit in retrieval.hits:
         if len(items) >= limit:
             break

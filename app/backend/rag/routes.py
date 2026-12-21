@@ -13,6 +13,7 @@ from . import demo
 from .embeddings import EMBEDDING_CATALOG, get_semantic_embedder, semantic_status
 from .entailment import EntailmentChecker, entailment_status, get_entailment_checker
 from .generation import AnthropicLLM, LLMClient, get_llm
+from . import injection_model
 from .guardrails import GUARDRAIL_POLICY, check_query
 from .media import pretty_time, source_link, thumbnail_url
 from .ratelimit import rate_limited
@@ -84,6 +85,7 @@ class Runtime:
 
 
 runtime = Runtime()
+injection_model.configure_from_env()  # INJECTION_DETECTOR=model|both adds the learned classifier; the default leaves patterns only
 
 
 def _request_id(request: Request) -> str:
@@ -180,5 +182,6 @@ def pipeline_info():
             "extractive_fallback": True,
         },
         "verification": {"nli": entailment_status(runtime.get_entailment())},
+        "injection_detector": injection_model.status(),
         "guardrails": GUARDRAIL_POLICY,
     }
