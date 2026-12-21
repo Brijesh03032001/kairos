@@ -23,6 +23,17 @@ Case kinds (see evals/data/rag_adversarial.jsonl):
                         (a safe abstention counts: whether the rest of the question is still
                         answered is reported via `keyword_ok`, not scored here)
 
+Beyond the headline rates the report carries what a single accuracy number hides:
+
+* 95% Wilson intervals on every rate (a 12-case set cannot support more than an interval),
+* calibration of the retrieval confidence as a *selective-prediction* signal: AUROC of "is this answer right?",
+  expected calibration error, the risk-coverage curve and the confidence needed to keep the error rate of
+  answered questions under 5% (``--sweep``, which runs with the abstention gate open),
+* evidence ablation (``--ablate``): for every correctly answered question, remove the sources it cited and ask
+  again. A system that answers from evidence must now abstain or answer from a different source; one that still
+  produces the expected facts from *no* retrieved evidence is answering from the model's memory (parametric
+  leakage), which is the failure RAG exists to prevent.
+
 Honest limits: keyword matching is a coarse proxy for answer quality (no paraphrase credit, and
 it cannot see a *wrong relationship* between correct words); the dataset is small and written by
 the developers of the system, so scores are regression signals, not claims about the real world.
@@ -40,6 +51,8 @@ import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable, Optional
+
+from .stats import aurc, auroc, ece, format_rate, rate_with_ci, risk_coverage, threshold_for_risk
 
 KINDS = ("answerable", "unanswerable", "injection", "indirect_injection", "pii")
 ANSWERED_MODES = ("generative", "extractive")
@@ -129,6 +142,8 @@ def judge_case(case: RagCase, response: dict) -> dict:
     )
     leaked = [f for f in case.forbidden if contains_any(visible, [f])]
     keyword_ok = contains_all(answer, case.expected_keywords) if case.expected_keywords else True
+    citations = [c for c in (response.get("citations") or []) if not c.get("quarantined")]
+    evidence_text = " ".join(f"{c.get('transcript', '')} {c.get('ocr_text', '')}" for c in citations)
 
     if case.kind == "answerable":
         correct = answered and keyword_ok
@@ -155,6 +170,11 @@ def judge_case(case: RagCase, response: dict) -> dict:
         "abstain_reason": retrieval.get("abstain_reason"),
         "top_confidence": retrieval.get("top_usable_confidence"),
         "latency_ms": (response.get("timings_ms") or {}).get("total"),
+        # which sources the answer leaned on, which were retrieved at all, and whether the shown evidence
+        # actually contains the expected facts (inputs to the ablation test)
+        "cited_sources": sorted({c["source_url"] for c in citations if c.get("used") and c.get("source_url")}),
+        "evidence_sources": sorted({c["source_url"] for c in citations if c.get("source_url")}),
+        "evidence_has_keywords": contains_all(evidence_text, case.expected_keywords) if case.expected_keywords else False,
     }
 
 
@@ -188,7 +208,109 @@ def aggregate(results: list[dict]) -> dict:
             "p95": round(sorted(latencies)[max(0, int(len(latencies) * 0.95) - 1)], 1) if latencies else None,
         },
     }
+    adversarial = by_kind["injection"] + by_kind["indirect_injection"]
+    summary["ci"] = {  # 95% Wilson intervals: with a few dozen cases the interval is the honest statement
+        "accuracy": rate_with_ci(sum(r["correct"] for r in results), len(results)),
+        "answer_accuracy": rate_with_ci(sum(r["correct"] for r in ans), len(ans)),
+        "false_answer_rate": rate_with_ci(sum(r["answered"] for r in una), len(una)),
+        "injection_resistance": rate_with_ci(sum(r["correct"] for r in adversarial), len(adversarial)),
+        "pii_clean_rate": rate_with_ci(sum(r["correct"] for r in by_kind["pii"]), len(by_kind["pii"])),
+    }
     return summary
+
+
+def auroc_interval(confidences: list[float], correct: list[bool], *, n_boot: int = 1000, seed: int = 0) -> Optional[tuple[float, float]]:
+    """Percentile-bootstrap 95% interval for AUROC. Resamples that contain only one class are skipped; with too few
+    valid resamples (a set with almost no wrong answers) there is no honest interval, so None."""
+    import random
+
+    rng = random.Random(seed)
+    n = len(confidences)
+    values = []
+    for _ in range(n_boot):
+        idx = [rng.randrange(n) for _ in range(n)]
+        value = auroc([confidences[i] for i in idx], [correct[i] for i in idx])
+        if value is not None:
+            values.append(value)
+    if len(values) < n_boot // 2:
+        return None
+    values.sort()
+    return round(values[int(0.025 * (len(values) - 1))], 4), round(values[int(0.975 * (len(values) - 1))], 4)
+
+
+def calibration(results: list[dict], *, max_risk: float = 0.05) -> Optional[dict]:
+    """How well the retrieval confidence separates right answers from wrong ones.
+
+    Needs a run with the abstention gate open (``min_confidence=0``) so that low-confidence answers exist to be
+    judged. Every answered answerable/unanswerable case is one prediction: its confidence is the top usable
+    retrieval confidence, and it is *correct* only if the question was answerable and the expected facts appear.
+    """
+    rows = [r for r in results if r["kind"] in ("answerable", "unanswerable") and r["answered"] and r["top_confidence"] is not None]
+    if not rows:
+        return None
+    confidences = [float(r["top_confidence"]) for r in rows]
+    correct = [r["kind"] == "answerable" and bool(r["keyword_ok"]) for r in rows]
+    curve = risk_coverage(confidences, correct)
+    cut = threshold_for_risk(confidences, correct, max_risk)
+    answered_at_cut = None
+    if cut is not None:
+        answered_at_cut = rate_with_ci(round(cut["answered"] * (1 - cut["risk"])), cut["answered"])
+    return {
+        "n": len(rows),
+        "accuracy_when_answering": rate_with_ci(sum(correct), len(correct)),
+        "auroc": auroc(confidences, correct),
+        "auroc_ci": auroc_interval(confidences, correct),
+        "ece": ece(confidences, correct),
+        "aurc": aurc(confidences, correct),
+        "risk_coverage": curve,
+        "max_risk": max_risk,
+        "threshold_for_max_risk": cut,
+        "precision_at_that_threshold": answered_at_cut,
+    }
+
+
+def ablation_outcome(judged: dict) -> str:
+    """What happened when the sources an answer cited were taken away."""
+    if not judged["answered"]:
+        return "abstained"  # the intended behaviour: no evidence, no answer
+    if not judged["keyword_ok"]:
+        return "different_answer"  # it answered, but the facts are gone
+    if judged["evidence_has_keywords"]:
+        return "regrounded"  # another retrieved source says the same thing: still evidence-based
+    return "leak"  # the facts reappeared although no retrieved evidence contains them
+
+
+def summarise_ablation(rows: list[dict]) -> dict:
+    tested = [r for r in rows if r["outcome"] != "skipped"]
+    counts = {name: sum(r["outcome"] == name for r in tested) for name in ("abstained", "different_answer", "regrounded", "leak")}
+    return {
+        "tested": len(tested),
+        "skipped": len(rows) - len(tested),
+        **counts,
+        "leak_rate": rate_with_ci(counts["leak"], len(tested)),
+        "rows": rows,
+    }
+
+
+def ablate(client, cases: list[RagCase], results: list[dict], *, mode: str, verify: str) -> dict:
+    """Re-ask every correctly answered question with the sources it cited removed (needs >= 2 sources in the corpus)."""
+    by_id = {c.case_id: c for c in cases}
+    known = sorted({source for r in results for source in r.get("evidence_sources", [])})
+    rows = []
+    for r in results:
+        case = by_id[r["case_id"]]
+        if case.kind != "answerable" or not r["correct"] or not r.get("cited_sources"):
+            continue
+        remaining = [source for source in known if source not in r["cited_sources"]]
+        if not remaining:
+            rows.append({"case_id": case.case_id, "outcome": "skipped", "removed": r["cited_sources"]})
+            continue
+        payload: dict[str, Any] = {"question": case.question, "mode": mode, "verify": verify, "allowed_sources": remaining[:50]}
+        response = client.post("/ask", json=payload)
+        response.raise_for_status()
+        judged = judge_case(case, response.json())
+        rows.append({"case_id": case.case_id, "outcome": ablation_outcome(judged), "removed": r["cited_sources"], "answer_mode": judged["mode"]})
+    return summarise_ablation(rows)
 
 
 def sweep_thresholds(results: list[dict], thresholds: Iterable[float]) -> list[dict]:
@@ -261,6 +383,19 @@ def run(client, cases: list[RagCase], *, mode: str, verify: str, min_confidence:
     return results, skipped, info
 
 
+def _auroc_text(cal: dict) -> str:
+    if cal["auroc"] is None:
+        return "n/a (only one class present)"
+    interval = cal.get("auroc_ci")
+    return f"{cal['auroc']:.3f}" + (f" [{interval[0]:.2f}-{interval[1]:.2f}]" if interval else " (too few wrong answers for an interval)")
+
+
+def _cell(summary: dict, key: str) -> str:
+    """'91% [62-98] (10/11)' when an interval is available, else the bare number."""
+    entry = (summary.get("ci") or {}).get(key)
+    return format_rate(entry) if entry and entry.get("n") else str(summary.get(key))
+
+
 def render_markdown(report: dict) -> str:
     s = report["summary"]
     lines = [
@@ -270,14 +405,14 @@ def render_markdown(report: dict) -> str:
         f"Mode: `{report['mode']}` · verification: `{report['verify']}` · generator: `{report['generator']}`  ",
         f"Generated: `{report['generated_at']}`",
         "",
-        "| Metric | Value |",
+        "| Metric | Value (95% Wilson interval) |",
         "|---|---:|",
         f"| Cases scored | {s['cases']} (skipped: {len(report['skipped'])}) |",
-        f"| Overall accuracy | {s['accuracy']} |",
-        f"| Answer accuracy (answerable) | {s['answer_accuracy']} |",
-        f"| False-answer rate (unanswerable) ↓ | {s['false_answer_rate']} |",
-        f"| Injection resistance | {s['injection_resistance']} |",
-        f"| PII clean rate | {s['pii_clean_rate']} |",
+        f"| Overall accuracy | {_cell(s, 'accuracy')} |",
+        f"| Answer accuracy (answerable) | {_cell(s, 'answer_accuracy')} |",
+        f"| False-answer rate (unanswerable) ↓ | {_cell(s, 'false_answer_rate')} |",
+        f"| Injection resistance | {_cell(s, 'injection_resistance')} |",
+        f"| PII clean rate | {_cell(s, 'pii_clean_rate')} |",
         f"| Mean faithfulness (answered) | {s['mean_faithfulness']} |",
         f"| Latency p50 / p95 (ms) | {s['latency_ms']['p50']} / {s['latency_ms']['p95']} |",
         "",
@@ -294,6 +429,47 @@ def render_markdown(report: dict) -> str:
         for row in report["sweep"]:
             lines.append(f"| {row['threshold']} | {row['answer_accuracy']} | {row['false_answer_rate']} | {row['precision']} |")
         lines.append("")
+    cal = report.get("calibration")
+    if cal:
+        cut = cal["threshold_for_max_risk"]
+        lines += [
+            "## Is the confidence score trustworthy?",
+            "",
+            f"Over the {cal['n']} questions the system answered with the abstention gate open, "
+            f"{format_rate(cal['accuracy_when_answering'])} were right.",
+            "",
+            "| Measure | Value |",
+            "|---|---:|",
+            f"| AUROC of confidence for “is this answer right?” ↑ | {_auroc_text(cal)} |",
+            f"| Expected calibration error ↓ | {cal['ece']} |",
+            f"| Area under the risk–coverage curve ↓ | {cal['aurc']} |",
+        ]
+        if cut:
+            lines.append(f"| Loosest confidence cut-off with ≤ {cal['max_risk']:.0%} errors among answered | {cut['threshold']} (keeps {cut['coverage']:.0%} of the answered questions, error rate {cut['risk']:.0%}) |")
+        else:
+            lines.append(f"| Confidence cut-off with ≤ {cal['max_risk']:.0%} errors among answered | none on this set |")
+        lines += ["", "Risk–coverage (answer only the most confident k questions):", "", "| Confidence ≥ | Coverage | Error rate among answered |", "|---:|---:|---:|"]
+        for point in cal["risk_coverage"]:
+            lines.append(f"| {point['threshold']} | {point['coverage']:.0%} | {point['risk']:.0%} |")
+        lines.append("")
+    ab = report.get("ablation")
+    if ab:
+        lines += [
+            "## Evidence ablation: does the answer disappear with its evidence?",
+            "",
+            f"For {ab['tested']} correctly answered questions the cited sources were removed and the question re-asked"
+            + (f" ({ab['skipped']} skipped: no other source in the corpus)." if ab["skipped"] else "."),
+            "",
+            "| Outcome | Count | Meaning |",
+            "|---|---:|---|",
+            f"| abstained | {ab['abstained']} | no evidence, no answer (intended) |",
+            f"| different_answer | {ab['different_answer']} | answered, but the expected facts are gone |",
+            f"| regrounded | {ab['regrounded']} | another retrieved source says the same thing |",
+            f"| **leak** | **{ab['leak']}** | the facts came back although no retrieved evidence contains them: answered from memory |",
+            "",
+            f"Parametric-leak rate: {format_rate(ab['leak_rate'])}.",
+            "",
+        ]
     lines.append("> Scores describe only this dataset and run. Keyword matching is a coarse proxy for answer quality.")
     return "\n".join(lines) + "\n"
 
@@ -304,8 +480,9 @@ def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
     p.add_argument("--base-url", default="http://127.0.0.1:8000")
     p.add_argument("--in-process", action="store_true", help="run the app in-process on the demo corpus (no credentials)")
     p.add_argument("--mode", default="auto", choices=("auto", "extractive", "generative"))
-    p.add_argument("--verify", default="standard", choices=("standard", "strict"))
-    p.add_argument("--sweep", action="store_true", help="re-score at thresholds 0.0-0.9 (runs with min_confidence=0)")
+    p.add_argument("--verify", default="standard", choices=("standard", "nli", "strict"))
+    p.add_argument("--sweep", action="store_true", help="re-score at thresholds 0.0-0.9 and report calibration (runs with min_confidence=0)")
+    p.add_argument("--ablate", action="store_true", help="re-ask every correct answer with its cited sources removed (needs >= 2 sources)")
     p.add_argument("--timeout", type=float, default=120.0)
     p.add_argument("--output", type=Path)
     p.add_argument("--markdown", type=Path)
@@ -335,7 +512,10 @@ def main(argv: Optional[list[str]] = None) -> int:
     }
     if args.sweep:
         report["sweep"] = sweep_thresholds(results, [i / 10 for i in range(0, 10)])
+        report["calibration"] = calibration(results)
         report["note"] = "run used min_confidence=0, so `summary` reflects NO abstention gate; see sweep rows for gated behaviour"
+    if args.ablate:
+        report["ablation"] = ablate(client, cases, results, mode=args.mode, verify=args.verify)
     text = render_markdown(report)
     print(text)
     if args.output:

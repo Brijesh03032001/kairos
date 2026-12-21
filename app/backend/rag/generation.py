@@ -317,6 +317,13 @@ class CreateAILLM:
 
 
 def get_llm() -> Optional[LLMClient]:
+    """The configured answer writer, optionally recorded to / replayed from a cassette (``LLM_CASSETTE``)."""
+    from .cassette import wrap_from_env
+
+    return wrap_from_env(_select_llm())
+
+
+def _select_llm() -> Optional[LLMClient]:
     """Pick the answer writer from the environment; None means extractive answers only.
 
     ``LLM_PROVIDER`` = ``auto`` (default) | ``createai`` | ``anthropic`` | ``none``. In ``auto`` mode

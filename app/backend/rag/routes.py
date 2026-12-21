@@ -13,7 +13,7 @@ from . import demo
 from .embeddings import EMBEDDING_CATALOG, get_semantic_embedder, semantic_status
 from .entailment import EntailmentChecker, entailment_status, get_entailment_checker
 from .generation import AnthropicLLM, LLMClient, get_llm
-from . import injection_model
+from . import evalreport, injection_model
 from .guardrails import GUARDRAIL_POLICY, check_query
 from .media import pretty_time, source_link, thumbnail_url
 from .ratelimit import rate_limited
@@ -146,6 +146,12 @@ def hybrid_search(
         "retrieval": retrieval.as_meta(),
         "guardrails": {"input": guard.as_dict()},
     }
+
+
+@router.get("/evals/summary")
+def evals_summary():
+    """The committed evaluation baselines (hallucination verifier, answer layer, guardrail red-team) as one document."""
+    return evalreport.summary()
 
 
 @router.get("/pipeline/info")
