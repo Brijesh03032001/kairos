@@ -77,8 +77,7 @@ _SEGMENTS = [
 
 
 def demo_enabled() -> bool:
-    # KAIROS_DEMO is the switch; SHOTSPOT_DEMO is the pre-rename spelling and is still honoured.
-    value = os.environ.get("KAIROS_DEMO") or os.environ.get("SHOTSPOT_DEMO") or ""
+    value = os.environ.get("KAIROS_DEMO") or ""
     return value.lower() in ("1", "true", "yes", "on")
 
 

@@ -487,8 +487,8 @@ GUARDRAIL_POLICY: list[dict] = [
     {
         "layer": "output",
         "id": "claim_verification",
-        "title": "Claim-level verification: citation exists, verbatim quote, numbers, entities, lexical support",
-        "protects_against": "Fabricated citations, invented quotes, wrong numbers, unsupported claims",
+        "title": "Claim-level verification: citation exists, verbatim quote, numbers, entities, lexical support; verify=nli adds a local entailment model",
+        "protects_against": "Fabricated citations, invented quotes, wrong numbers, unsupported claims and, with NLI, the right words with the wrong meaning (negation, swapped roles)",
         "impl": "app.backend.rag.verification.verify_answer",
     },
     {
