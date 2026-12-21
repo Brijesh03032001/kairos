@@ -495,6 +495,11 @@ def extractive_answer(
 
     quotable = [c for c in candidates if c[2].quote]
     visual_only = [c for c in candidates if not c[2].quote]
+    if not reranked and any(c[0] > 0 for c in quotable):
+        # Next to a quote that shares words with the question, one that shares none is topic noise ("how hot is the heat
+        # shield" must not also show the pizza oven). With a cross-encoder the gate above already decided which moments
+        # may be quoted; here word overlap is all there is.
+        quotable = [c for c in quotable if c[0] > 0]
     chosen = pick(quotable or visual_only)
     if quotable and required and not reranked:
         covered: set = set()

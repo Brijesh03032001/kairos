@@ -118,6 +118,17 @@ def test_extractive_answer_quotes_verbatim_and_prefers_matching_sentences():
     assert "At 1:05" in drafts[0].text
 
 
+def test_a_quote_sharing_no_words_with_the_question_is_not_shown_beside_one_that_does():
+    evidence = [
+        item("M1", transcript="The heat shield reaches 1000 degrees."),
+        item("M2", transcript="Preheat the oven and add a pizza stone."),
+    ]
+    assert [d.cites for d in extractive_answer("how hot does the heat shield get", evidence)] == [["M1"]]
+    # Still all quoted when each one shares words with the question (a multi-part answer).
+    both = [item("M1", transcript="The rover landed in Jezero crater."), item("M2", transcript="The landing was in February.")]
+    assert [d.cites for d in extractive_answer("where and when did the rover land", both)] == [["M1"], ["M2"]]
+
+
 def test_extractive_answer_is_honest_about_visual_only_moments():
     drafts = extractive_answer("red car", [item("M1", matched_by=["visual"])])
     assert len(drafts) == 1 and drafts[0].quote == ""
