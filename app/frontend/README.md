@@ -1,4 +1,4 @@
-# ShotSpot Frontend
+# Kairos Frontend
 
 ## Setup
 1. Install dependencies:

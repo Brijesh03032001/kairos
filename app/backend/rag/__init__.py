@@ -1,4 +1,4 @@
-"""Retrieval-augmented answering for ShotSpot.
+"""Retrieval-augmented answering for Kairos.
 
 Layers (each independently testable, each degrades gracefully):
 

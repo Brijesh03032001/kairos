@@ -284,7 +284,7 @@ def _dumps(obj):
 
 @pytest.fixture
 def ask(monkeypatch):
-    monkeypatch.setenv("SHOTSPOT_DEMO", "1")
+    monkeypatch.setenv("KAIROS_DEMO", "1")
     monkeypatch.setattr(runtime, "_demo_store", None)
     monkeypatch.setattr(runtime, "semantic", None)
     monkeypatch.setattr(runtime, "reranker", None)
@@ -332,7 +332,7 @@ def test_ask_falls_back_to_extractive_quotes_when_createai_fails(ask, response, 
 
 
 def test_pipeline_info_reports_the_createai_provider_and_host(monkeypatch):
-    monkeypatch.setenv("SHOTSPOT_DEMO", "1")
+    monkeypatch.setenv("KAIROS_DEMO", "1")
     monkeypatch.setattr(runtime, "llm", make(FakeSession()))
     info = TestClient(api.app).get("/pipeline/info").json()["generation"]
     assert info["configured"] and info["provider"] == "createai"

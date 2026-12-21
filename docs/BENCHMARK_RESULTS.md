@@ -1,7 +1,7 @@
-# ShotSpot retrieval baseline
+# Kairos retrieval baseline
 
 This report records the first source-grounded multimodal retrieval baseline for
-ShotSpot. It is evidence for this dataset and configuration only, not a claim
+Kairos. It is evidence for this dataset and configuration only, not a claim
 about arbitrary videos.
 
 ## Dataset and protocol

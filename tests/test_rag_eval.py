@@ -106,7 +106,7 @@ def test_demo_corpus_regression_gate(monkeypatch, tmp_path):
     false-answer rate is an upper limit, so an improvement never fails this test.
     """
     for name, value in (("SEMANTIC_EMBEDDING_BACKEND", "off"), ("RERANKER", "off"),
-                        ("SHOTSPOT_DEMO", "1"), ("RATE_LIMIT_ENABLED", "0")):
+                        ("KAIROS_DEMO", "1"), ("RATE_LIMIT_ENABLED", "0")):
         monkeypatch.setenv(name, value)  # main(--in-process) sets these too; monkeypatch undoes them
     out = tmp_path / "report.json"
     code = rag_eval.main(

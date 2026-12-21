@@ -94,9 +94,9 @@ export default function TrustView({ onTry }: { onTry: () => void }) {
         <Pill tone="info">
           <Gauge size={12} /> Live from the running API
         </Pill>
-        <h1 className="text-3xl font-semibold tracking-tight text-zinc-50 sm:text-4xl">How ShotSpot avoids making things up</h1>
+        <h1 className="text-3xl font-semibold tracking-tight text-zinc-50 sm:text-4xl">How Kairos avoids making things up</h1>
         <p className="text-sm leading-relaxed text-zinc-400 sm:text-base">
-          ShotSpot is a retrieval-augmented system: it <strong className="text-zinc-200">retrieves</strong> moments from videos, then (optionally)
+          Kairos is a retrieval-augmented system: it <strong className="text-zinc-200">retrieves</strong> moments from videos, then (optionally)
           has a language model <strong className="text-zinc-200">write</strong> an answer from them. A model can always invent text, so hallucination is
           handled in layers: make invention less likely, make it visible when it happens, and make the safe behaviour (saying &ldquo;I don&apos;t know&rdquo;) the default.
         </p>
@@ -138,7 +138,7 @@ export default function TrustView({ onTry }: { onTry: () => void }) {
               </h2>
               <p className="mt-1 max-w-3xl text-sm text-zinc-400">
                 An embedding turns text or an image into a list of numbers so that things with similar meaning land close together. Search is
-                then &ldquo;find the nearest numbers&rdquo;. ShotSpot keeps several, because each is good at something different.
+                then &ldquo;find the nearest numbers&rdquo;. Kairos keeps several, because each is good at something different.
               </p>
             </div>
             <Card className="overflow-x-auto">

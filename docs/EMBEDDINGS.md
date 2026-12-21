@@ -1,8 +1,8 @@
-# Embeddings in ShotSpot
+# Embeddings in Kairos
 
 An **embedding** turns something (an image, a sentence) into a list of numbers, a *vector*, so that
 things with similar meaning end up close together. Search then becomes "find the stored vectors
-nearest to the query's vector". ShotSpot keeps several kinds of vector because each model is good at
+nearest to the query's vector". Kairos keeps several kinds of vector because each model is good at
 a different job. This page lists every one, where it lives, and how to turn on the optional ones.
 
 The same list is available live from the running API (`GET /pipeline/info`) and in the **Trust**
@@ -114,7 +114,7 @@ Notes:
 
 A **bi-encoder** (CLIP, BGE) embeds the query and the document *separately*, so it is fast but
 coarse. A **cross-encoder** reads the query and one passage *together* and outputs a relevance
-score, which is slower but much sharper. ShotSpot runs it only on the already-fused top results.
+score, which is slower but much sharper. Kairos runs it only on the already-fused top results.
 
 Enable with `RERANKER=cross-encoder` (model: `RERANKER_MODEL`). Its raw score (a logit) is used two
 ways: blended into the confidence score, and, in extractive mode, as a gate: items with logit ≤ 0 are

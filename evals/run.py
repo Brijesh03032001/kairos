@@ -1,4 +1,4 @@
-"""Run the ShotSpot benchmark against a live API.
+"""Run the Kairos benchmark against a live API.
 
 Example:
     python -m evals.run --dataset evals/data/benchmark.jsonl --modes fused
@@ -137,7 +137,7 @@ def evaluate_mode(
 
 def render_markdown(report: dict[str, Any]) -> str:
     lines = [
-        "# ShotSpot retrieval evaluation",
+        "# Kairos retrieval evaluation",
         "",
         f"Dataset: `{report['dataset']}`  ",
         f"Generated: `{report['generated_at']}`",
@@ -162,7 +162,7 @@ def render_markdown(report: dict[str, Any]) -> str:
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Evaluate ShotSpot timestamp retrieval")
+    parser = argparse.ArgumentParser(description="Evaluate Kairos timestamp retrieval")
     parser.add_argument("--dataset", type=Path, required=True)
     parser.add_argument("--base-url", default="http://127.0.0.1:8000")
     parser.add_argument(

@@ -1,4 +1,4 @@
-# ShotSpot: project guide
+# Kairos: project guide
 
 Read this first. It explains what the project is, how it works end to end, what was added in the
 "advanced RAG" upgrade, what is and is not proven, and gives you answers to the questions you are
@@ -12,7 +12,7 @@ Deeper dives: [RAG_AND_GUARDRAILS.md](RAG_AND_GUARDRAILS.md) · [EMBEDDINGS.md](
 **The problem.** Video is not searchable. You can find a video by its title, but not "the moment
 where the speaker explains the heat shield" inside a two-hour recording.
 
-**What ShotSpot does.** You give it YouTube or Twitch videos. It indexes them by *what is shown*
+**What Kairos does.** You give it YouTube or Twitch videos. It indexes them by *what is shown*
 (frames), *what is said* (speech-to-text) and *what is written on screen* (OCR). You then ask a
 question in plain English and get back (a) the exact moments, with timestamps and an inline player,
 and (b) optionally a short written answer in which **every sentence cites a moment and quotes it**.
@@ -35,12 +35,12 @@ and (b) optionally a short written answer in which **every sentence cites a mome
 4. **Check every sentence** against the evidence and delete anything unsupported.
 5. Return the answer, the citations and a report of every check that ran.
 
-**What was added in this upgrade.** Before, ShotSpot only returned frames (retrieval, no language
+**What was added in this upgrade.** Before, Kairos only returned frames (retrieval, no language
 model). Now it is a real RAG system with a guardrail stack, hybrid retrieval, an evaluation harness
 for the answer layer, a credential-free demo mode, a redesigned UI with a Trust page that shows the
 pipeline live, and fixes for security bugs in the original code.
 
-**The one-sentence pitch.** *"ShotSpot finds the exact moment in a video and answers with quotes you
+**The one-sentence pitch.** *"Kairos finds the exact moment in a video and answers with quotes you
 can verify, and when it cannot support an answer it says so instead of guessing."*
 
 ## 2. Architecture
@@ -83,7 +83,7 @@ Components:
 ```bash
 # terminal 1: backend with a fictional in-memory corpus (Mars landing, pizza recipe, product keynote)
 pip install -r requirements.txt
-SHOTSPOT_DEMO=1 uvicorn app.backend.api:app --port 8000
+KAIROS_DEMO=1 uvicorn app.backend.api:app --port 8000
 
 # terminal 2: frontend
 cd app/frontend && npm ci && npm run dev      # http://localhost:3000
@@ -198,10 +198,10 @@ pytest -q                                                   # ~275 tests, no cre
 python -m evals.rag_eval --dataset evals/data/rag_adversarial.jsonl --in-process --sweep
 python -m evals.run --dataset evals/data/benchmark.jsonl --mode hybrid     # needs live API + index
 python scripts/backfill_text_embeddings.py --dry-run         # preview BGE backfill
-SHOTSPOT_DEMO=1 uvicorn app.backend.api:app --port 8000      # credential-free demo
+KAIROS_DEMO=1 uvicorn app.backend.api:app --port 8000      # credential-free demo
 cd app/frontend && npm run dev                               # UI on :3000
 ```
 
 Key environment variables are documented in `.env.example`: `MONGODB_URI`, `MONGODB_DB`, Modal
 tokens, `LLM_PROVIDER`, `CREATEAI_API_KEY`, `CREATEAI_MODEL`, `ANTHROPIC_API_KEY`, `ANSWER_MODEL`, `ANSWER_EFFORT`, `SEMANTIC_EMBEDDING_BACKEND`,
-`RERANKER`, `RATE_LIMIT_*`, `TRUST_PROXY_HEADERS`, `SHOTSPOT_DEMO`.
+`RERANKER`, `RATE_LIMIT_*`, `TRUST_PROXY_HEADERS`, `KAIROS_DEMO`.

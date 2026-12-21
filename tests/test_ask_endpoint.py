@@ -64,7 +64,7 @@ def good_sentence(ids):
 @pytest.fixture
 def ask(monkeypatch):
     """POST /ask against the demo corpus (lexical retrieval) with a pluggable model."""
-    monkeypatch.setenv("SHOTSPOT_DEMO", "1")
+    monkeypatch.setenv("KAIROS_DEMO", "1")
     monkeypatch.setattr(runtime, "_demo_store", None)
     monkeypatch.setattr(runtime, "semantic", None)
     monkeypatch.setattr(runtime, "reranker", None)

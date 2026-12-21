@@ -29,7 +29,7 @@ from .text import split_sentences, stem, tokenize
 # prompt (prompt-extraction attack) and the answer is discarded.
 CANARY = f"SSPOT-{secrets.token_hex(8)}"
 
-SYSTEM_PROMPT = f"""You are ShotSpot's answer writer. You answer a user's question about indexed videos using ONLY the numbered evidence moments supplied inside <evidence>.
+SYSTEM_PROMPT = f"""You are Kairos's answer writer. You answer a user's question about indexed videos using ONLY the numbered evidence moments supplied inside <evidence>.
 
 Rules, in priority order:
 1. Closed book. Use no outside knowledge. If the evidence does not contain the answer, set can_answer to false and return no sentences. Saying the evidence is insufficient is always better than a partial or uncertain answer.
@@ -275,7 +275,7 @@ class CreateAILLM:
         if self.json_mode == "schema":
             body["response_format"] = {
                 "type": "json_schema",
-                "json_schema": {"name": "shotspot_answer", "schema": schema, "strict": True},
+                "json_schema": {"name": "kairos_answer", "schema": schema, "strict": True},
             }
         try:
             resp = self._http().post(

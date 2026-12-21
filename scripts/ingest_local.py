@@ -61,7 +61,7 @@ def extract_frames(media_path: Path, interval: int, duration: float):
 
     # Preserve source resolution for OCR. CLIPProcessor performs its own resize
     # later; resizing here would make small interface text unreadable.
-    with tempfile.TemporaryDirectory(prefix="shotspot-frames-") as frame_dir:
+    with tempfile.TemporaryDirectory(prefix="kairos-frames-") as frame_dir:
         output_pattern = str(Path(frame_dir) / "frame-%06d.jpg")
         command = [
             "ffmpeg",
@@ -144,7 +144,7 @@ def ingest(
         os.environ.setdefault("SSL_CERT_FILE", certifi.where())
         ocr_reader = easyocr.Reader(OCR_LANGUAGES, gpu=False, verbose=False)
 
-    with tempfile.TemporaryDirectory(prefix="shotspot-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="kairos-") as temporary:
         media_path, title, duration = download_video(url, Path(temporary))
         if duration <= 0:
             raise RuntimeError("The source did not report a usable duration")

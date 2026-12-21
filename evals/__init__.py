@@ -1,1 +1,1 @@
-"""ShotSpot retrieval evaluation package."""
+"""Kairos retrieval evaluation package."""

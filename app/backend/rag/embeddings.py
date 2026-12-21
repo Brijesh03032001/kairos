@@ -1,4 +1,4 @@
-"""Embedding models used by ShotSpot, and the optional dedicated text-embedding backend.
+"""Embedding models used by Kairos, and the optional dedicated text-embedding backend.
 
 Why a second text model?  The pipeline embeds transcripts and OCR text with the CLIP
 *text tower*. CLIP's text encoder is trained on short image captions and truncates at 77

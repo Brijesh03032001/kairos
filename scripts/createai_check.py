@@ -1,4 +1,4 @@
-"""Check that ShotSpot can use ASU CreateAI as its answer writer, with YOUR token.
+"""Check that Kairos can use ASU CreateAI as its answer writer, with YOUR token.
 
 The CreateAI client was written from the public docs (https://docs.aiml.asu.edu) and tested with a
 fake HTTP session; this script is the one-time live verification. It only ever sends the tiny
@@ -72,7 +72,7 @@ def tiny_completion(llm: CreateAILLM) -> bool:
 
 
 def end_to_end(llm: CreateAILLM) -> bool:
-    os.environ["SHOTSPOT_DEMO"] = "1"
+    os.environ["KAIROS_DEMO"] = "1"
     os.environ["RATE_LIMIT_ENABLED"] = "0"
     from fastapi.testclient import TestClient
 

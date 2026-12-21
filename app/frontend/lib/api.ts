@@ -20,7 +20,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
     });
   } catch {
-    throw new ApiError("Can't reach the ShotSpot API. Is the backend running?", 0);
+    throw new ApiError("Can't reach the Kairos API. Is the backend running?", 0);
   }
   if (response.status === 429) {
     const retry = Number(response.headers.get("retry-after")) || undefined;

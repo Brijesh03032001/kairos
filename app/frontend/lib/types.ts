@@ -1,4 +1,4 @@
-// Response shapes of the ShotSpot API (see app/backend/rag/schemas.py and routes.py).
+// Response shapes of the Kairos API (see app/backend/rag/schemas.py and routes.py).
 
 export type SignalName = "visual" | "transcript" | "ocr" | "semantic" | "lexical" | "fused";
 export type AnswerMode = "generative" | "extractive" | "abstained" | "refused";

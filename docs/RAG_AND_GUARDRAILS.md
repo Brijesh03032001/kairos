@@ -1,12 +1,12 @@
 # Hallucination control and guardrails
 
-This is the document to read if you need to **explain how ShotSpot avoids making things up** and
+This is the document to read if you need to **explain how Kairos avoids making things up** and
 **how it defends itself**. Every claim below points at the code that does it and, where we have
 one, the test or measurement behind it. Where something is a guess or untested, it says so.
 
 ## 1. Where the project started
 
-The original ShotSpot was **retrieval only**: it embedded a query with CLIP and returned the
+The original Kairos was **retrieval only**: it embedded a query with CLIP and returned the
 nearest video frames. There was no language model, so there was nothing that could "hallucinate"
 in the usual sense. But it had the same family of problem:
 
@@ -17,7 +17,7 @@ in the usual sense. But it had the same family of problem:
 | OCR misreads | A wrong "on-screen text" snippet |
 | No notion of "I don't know" | No way to tell a good result from a bad one |
 
-The new `POST /ask` endpoint turns ShotSpot into a real **RAG** (retrieval-augmented generation)
+The new `POST /ask` endpoint turns Kairos into a real **RAG** (retrieval-augmented generation)
 system that answers a question in words with citations. An LLM can invent text, so the
 guardrails below were built first and the LLM was added inside them.
 
@@ -167,7 +167,7 @@ Things to know about the CreateAI path:
   never appears in `repr()`, logs or errors, and error messages contain only a status class.
 * A CreateAI token works only in the environment that issued it (production vs beta vs POC base URL).
 * **Data governance.** The writer receives the redacted question plus retrieved transcript/OCR text.
-  The CreateAI docs do not say which data classifications may be sent. Before pointing ShotSpot at
+  The CreateAI docs do not say which data classifications may be sent. Before pointing Kairos at
   anything other than public videos or the fictional demo corpus, check the ASU Data Classification
   Tool and your project's CreateAI terms, as your organisation's AI-use policy requires.
 

@@ -1,6 +1,6 @@
 # Retrieval evaluation
 
-ShotSpot's evaluation suite measures whether a text query retrieves the correct
+Kairos's evaluation suite measures whether a text query retrieves the correct
 video moment. It reports Recall@1, Recall@5, Recall@K, mean reciprocal rank
 (MRR), errors, and p50/p95 end-to-end request latency. Results can be sliced by
 `visual`, `transcript`, and `mixed` query types and compared across the fused,

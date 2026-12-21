@@ -1,6 +1,6 @@
 # Deployment
 
-ShotSpot separates the lightweight FastAPI service from GPU inference. The API
+Kairos separates the lightweight FastAPI service from GPU inference. The API
 image calls Modal for query embeddings and ingestion, so it does not install
 PyTorch or model weights.
 
@@ -34,8 +34,8 @@ The backend currently looks up:
 ## Validate the container
 
 ```bash
-docker build -t shotspot-api .
-docker run --env-file .env -p 8000:8000 shotspot-api
+docker build -t kairos-api .
+docker run --env-file .env -p 8000:8000 kairos-api
 curl http://127.0.0.1:8000/health
 ```
 
@@ -46,7 +46,7 @@ curl http://127.0.0.1:8000/health
 One-time setup on **your own** Fly account (the app name lives in `fly.toml`):
 
 ```bash
-fly apps create shotspot-brijesh        # or pick another name and edit fly.toml
+fly apps create kairos-brijesh        # or pick another name and edit fly.toml
 fly secrets set MONGODB_URI=... MONGODB_DB=videorag MODAL_TOKEN_ID=... MODAL_TOKEN_SECRET=... ALLOWED_ORIGINS=...
 fly deploy
 fly status

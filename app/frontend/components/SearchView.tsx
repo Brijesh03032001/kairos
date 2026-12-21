@@ -203,7 +203,7 @@ export default function SearchView({ onOpenTrust }: { onOpenTrust: () => void })
       {infoError && (
         <div className="mb-6 flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-200">
           <AlertTriangle size={14} /> Can&apos;t reach the API. Start it with <code className="rounded bg-black/40 px-1.5 py-0.5">uvicorn app.backend.api:app --port 8000</code>
-          (add <code className="rounded bg-black/40 px-1.5 py-0.5">SHOTSPOT_DEMO=1</code> to run without any credentials).
+          (add <code className="rounded bg-black/40 px-1.5 py-0.5">KAIROS_DEMO=1</code> to run without any credentials).
         </div>
       )}
 

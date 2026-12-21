@@ -52,7 +52,7 @@ from app.backend.rag.routes import hybrid_search, router as rag_router, runtime 
 from app.backend.rag.media import pretty_time, source_link, thumbnail_url
 from app.backend.rag.store import no_vectors
 
-logger = logging.getLogger("shotspot.api")
+logger = logging.getLogger("kairos.api")
 
 # --- CLIP query embedding ---
 # Production defaults to the deployed Modal embedder so the API container stays
@@ -105,7 +105,7 @@ def embed_text(text: str) -> List[float]:
     raise RuntimeError("EMBEDDING_BACKEND must be 'modal' or 'local'")
 
 app = FastAPI(
-    title="ShotSpot API",
+    title="Kairos API",
     description="Just-in-Time Dataset Factory API",
     docs_url="/docs",
     openapi_url="/openapi.json",
@@ -478,7 +478,7 @@ def export_dataset(query: Optional[str] = Query(default=None, max_length=500)):
 @app.get("/")
 @app.get("/api")
 def root():
-    return {"status": "ok", "service": "shotspot-api"}
+    return {"status": "ok", "service": "kairos-api"}
 
 
 @app.get("/health")

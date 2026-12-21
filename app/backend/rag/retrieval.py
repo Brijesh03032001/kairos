@@ -54,7 +54,7 @@ SIGNAL_FAMILY = {
     "lexical": "lexical",
 }
 
-logger = logging.getLogger("shotspot.retrieval")
+logger = logging.getLogger("kairos.retrieval")
 _executor = ThreadPoolExecutor(max_workers=8, thread_name_prefix="retrieve")
 
 

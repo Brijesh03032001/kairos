@@ -36,7 +36,7 @@ from .retrieval import HybridRetriever, Retrieval, RetrievalConfig
 from .schemas import AskRequest
 from .verification import VerificationReport, make_llm_judge, verify_answer
 
-logger = logging.getLogger("shotspot.ask")
+logger = logging.getLogger("kairos.ask")
 
 ABSTAIN_MESSAGES = {
     "no_results": "I couldn't find any matching moments in the indexed videos.",

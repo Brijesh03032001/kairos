@@ -1,6 +1,6 @@
 <div align="center">
 
-# ShotSpot
+# Kairos
 
 ### Search inside videos. Get answers you can verify, or an honest "I don't know."
 
@@ -16,7 +16,7 @@ checks each claim against the video, and refuses to guess.
 ![Tests](https://img.shields.io/badge/tests-276_passing-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
-<img src="docs/images/ui-answer.jpg" alt="ShotSpot answering a question with citations and a step-by-step verification timeline" width="900">
+<img src="docs/images/ui-answer.jpg" alt="Kairos answering a question with citations and a step-by-step verification timeline" width="900">
 
 </div>
 
@@ -25,7 +25,7 @@ checks each claim against the video, and refuses to guess.
 ## What it does
 
 Video is not searchable. You can find a video by its title, but not *"the moment the speaker explains the
-heat shield"* inside a two-hour recording. ShotSpot indexes YouTube and Twitch videos by **what is shown**
+heat shield"* inside a two-hour recording. Kairos indexes YouTube and Twitch videos by **what is shown**
 (frames), **what is said** (speech-to-text) and **what is written on screen** (OCR), then lets you ask a
 question in plain English and returns:
 
@@ -45,7 +45,7 @@ question in plain English and returns:
 | **Hybrid retrieval, not just one vector** | Four CLIP signals + an optional BGE text embedding + BM25, fused with weighted **Reciprocal Rank Fusion**, merged into timestamped moments, scored for confidence, optionally re-ranked by a cross-encoder. |
 | **Measured, not asserted** | Two eval harnesses (retrieval quality and answer-layer safety) and a regression gate in CI. Eval runs found real bugs that were fixed, and the limits are written down. |
 | **Security-reviewed** | Found and fixed SSRF via substring URL matching, unauthenticated unbounded ingestion, a public export leaking raw vectors, exception text leaking to clients, and a cross-source data leak. Each has a regression test. |
-| **Runs with zero credentials** | `SHOTSPOT_DEMO=1` serves a fictional in-memory corpus: no database, GPU or API key. Includes deliberate prompt-injection videos so you can try to break it. |
+| **Runs with zero credentials** | `KAIROS_DEMO=1` serves a fictional in-memory corpus: no database, GPU or API key. Includes deliberate prompt-injection videos so you can try to break it. |
 | **Model-agnostic writer** | Plug in **ASU CreateAI** or the **Anthropic API** behind one interface; both pass through the same verifier. |
 
 <table>
@@ -62,7 +62,7 @@ question in plain English and returns:
 
 ```bash
 pip install -r requirements.txt
-SHOTSPOT_DEMO=1 uvicorn app.backend.api:app --port 8000      # fictional in-memory corpus
+KAIROS_DEMO=1 uvicorn app.backend.api:app --port 8000      # fictional in-memory corpus
 
 cd app/frontend && npm ci && npm run dev                      # http://localhost:3000
 ```
@@ -248,7 +248,7 @@ python scripts/createai_check.py --e2e    # one-time live check of a CreateAI to
 ```bash
 pip install -r requirements-dev.txt && pytest -q        # 276 tests, no network or credentials
 cd app/frontend && npm ci && npm run build               # production build
-docker build -t shotspot-api .                           # lightweight API image (Modal does the GPU work)
+docker build -t kairos-api .                           # lightweight API image (Modal does the GPU work)
 ```
 
 GitHub Actions runs backend tests (Python 3.11), a production frontend build and a Docker build on every push
@@ -289,7 +289,7 @@ docs/                      Guides, deployment and Atlas setup
 
 ## Concept
 
-<img src="poster.png" alt="ShotSpot concept poster: query a dataset of full games and get the relevant clips" width="720">
+<img src="poster.png" alt="Kairos concept poster: query a dataset of full games and get the relevant clips" width="720">
 
 ## Security note
 

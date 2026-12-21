@@ -29,7 +29,7 @@ function Logo() {
         <circle cx="13" cy="13" r="3.2" fill="#F5C518" />
         <path d="M13 4v3M13 19v3M2 13h3M21 13h3" stroke="#F5C518" strokeWidth="2" strokeLinecap="round" />
       </svg>
-      <span className="text-[17px] font-semibold tracking-tight text-zinc-50">ShotSpot</span>
+      <span className="text-[17px] font-semibold tracking-tight text-zinc-50">Kairos</span>
     </div>
   );
 }

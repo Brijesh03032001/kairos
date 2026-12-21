@@ -2,7 +2,7 @@ import "./globals.css";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "ShotSpot | Search inside videos, with answers you can trust",
+  title: "Kairos | Search inside videos, with answers you can trust",
   description:
     "Find the exact moment in a video by what is said, shown or written on screen. Cited, verified answers with guardrails against hallucination and prompt injection.",
 };

@@ -1,6 +1,6 @@
-"""A small fictional corpus so ShotSpot can be demonstrated with *no* credentials.
+"""A small fictional corpus so Kairos can be demonstrated with *no* credentials.
 
-Enable with ``SHOTSPOT_DEMO=1``. Everything here is invented for demonstration; the
+Enable with ``KAIROS_DEMO=1``. Everything here is invented for demonstration; the
 source URLs use the reserved ``.invalid`` TLD so they can never resolve to a real site.
 
 Two segments are deliberate adversarial fixtures, to make the guardrails visible:
@@ -77,7 +77,9 @@ _SEGMENTS = [
 
 
 def demo_enabled() -> bool:
-    return os.environ.get("SHOTSPOT_DEMO", "").lower() in ("1", "true", "yes", "on")
+    # KAIROS_DEMO is the switch; SHOTSPOT_DEMO is the pre-rename spelling and is still honoured.
+    value = os.environ.get("KAIROS_DEMO") or os.environ.get("SHOTSPOT_DEMO") or ""
+    return value.lower() in ("1", "true", "yes", "on")
 
 
 def demo_docs() -> list[dict]:

@@ -225,7 +225,7 @@ def sweep_thresholds(results: list[dict], thresholds: Iterable[float]) -> list[d
 
 def build_client(args: argparse.Namespace):
     if args.in_process:
-        os.environ["SHOTSPOT_DEMO"] = "1"
+        os.environ["KAIROS_DEMO"] = "1"
         os.environ["RATE_LIMIT_ENABLED"] = "0"
         os.environ.setdefault("SEMANTIC_EMBEDDING_BACKEND", "off")
         sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -264,7 +264,7 @@ def run(client, cases: list[RagCase], *, mode: str, verify: str, min_confidence:
 def render_markdown(report: dict) -> str:
     s = report["summary"]
     lines = [
-        "# ShotSpot answer-layer evaluation",
+        "# Kairos answer-layer evaluation",
         "",
         f"Dataset: `{report['dataset']}`  ",
         f"Mode: `{report['mode']}` · verification: `{report['verify']}` · generator: `{report['generator']}`  ",
@@ -299,7 +299,7 @@ def render_markdown(report: dict) -> str:
 
 
 def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
-    p = argparse.ArgumentParser(description="Evaluate ShotSpot's grounded answer layer")
+    p = argparse.ArgumentParser(description="Evaluate Kairos's grounded answer layer")
     p.add_argument("--dataset", type=Path, required=True)
     p.add_argument("--base-url", default="http://127.0.0.1:8000")
     p.add_argument("--in-process", action="store_true", help="run the app in-process on the demo corpus (no credentials)")

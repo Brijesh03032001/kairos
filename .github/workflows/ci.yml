@@ -51,4 +51,4 @@ jobs:
         with:
           context: .
           push: false
-          tags: shotspot-api:ci
+          tags: kairos-api:ci
