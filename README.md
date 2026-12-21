@@ -8,7 +8,7 @@ Multimodal video retrieval + a **guardrailed RAG answer layer** that cites and q
 claim against the video (including with a local entailment model), and refuses to guess.<br>
 *Kairos* is the Greek word for the right moment, as opposed to *chronos*, the clock.
 
-[![CI](https://github.com/Brijesh03032001/shot-spot/actions/workflows/ci.yml/badge.svg)](https://github.com/Brijesh03032001/shot-spot/actions/workflows/ci.yml)
+[![CI](https://github.com/Brijesh03032001/kairos/actions/workflows/ci.yml/badge.svg)](https://github.com/Brijesh03032001/kairos/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.11-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
 ![Next.js](https://img.shields.io/badge/Next.js_14-000000?logo=nextdotjs&logoColor=white)
