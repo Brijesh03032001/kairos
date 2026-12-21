@@ -21,9 +21,12 @@ tab, generated from `EMBEDDING_CATALOG` in `app/backend/rag/embeddings.py`.
 | 7 | `cross-encoder/ms-marco-MiniLM-L-6-v2` *(optional)* | re-ranker | (query, passage) pairs | n/a | not stored | each search, top results only |
 | 8 | `openai/whisper-tiny` | speech-to-text | audio of each segment | n/a | `text_context` | ingestion |
 | 9 | EasyOCR (English) | OCR | the frame at source resolution | n/a | `ocr_text` | ingestion |
+| 10 | `cross-encoder/nli-deberta-v3-xsmall` *(optional)* | entailment checker | (evidence, sentence) pairs | n/a | not stored | each answer, per sentence (`verify: "nli"`) |
+| 11 | `protectai/deberta-v3-base-prompt-injection-v2` *(optional)* | injection classifier | the question and each piece of evidence | n/a | not stored | each request (`INJECTION_DETECTOR=model\|both`) |
 
 Models 8 and 9 are **not embeddings**; they produce the *text* that models 2, 3 and 6 embed. They are
-listed because their errors flow into everything downstream.
+listed because their errors flow into everything downstream. Models 10 and 11 are not embeddings either:
+they never retrieve anything, they **check** (section 5b).
 
 Ingestion details (`modal_infra/ingestor.py`): the video is split into overlapping 15-second
 segments; one frame is sampled every 5 seconds, so about three frames share one transcript. OCR keeps
@@ -122,6 +125,25 @@ not quoted. On the dev set the logits separated cleanly (answerable, exact wordi
 unanswerable hard negatives: -1.5 to -11). **Paraphrased** answerable questions also scored negative
 (-3.8 to -8.2), which is the trade-off: it never guessed, but it also declined three valid questions.
 See [RAG_AND_GUARDRAILS.md](RAG_AND_GUARDRAILS.md) §10.
+
+## 5b. Two small models that check instead of retrieve
+
+Both run locally on CPU, are off or optional by default, and need `requirements-local.txt`.
+
+* **NLI entailment checker** (`ENTAILMENT_BACKEND=local`, then `verify: "nli"` per request). Natural-language
+  inference asks whether a premise (the cited video text) *entails* a hypothesis (the answer sentence). It
+  catches what word overlap cannot: negation and swapped roles ("the rover landed on Mars" vs "Mars landed on
+  the rover"). On a 90-claim challenge set it caught 92% [82–97] of unsupported sentences where the word-level
+  checks caught 25%, at 3% [0–13] false rejects and about 8 ms per sentence. Its known gap is causal reversal.
+  A sentence is kept only if entailment is at least `ENTAILMENT_THRESHOLD` (0.5, chosen on a dev split).
+* **Prompt-injection classifier** (`INJECTION_DETECTOR=model` or `both`). A DeBERTa model fine-tuned to
+  tell instructions-to-a-model from ordinary text. It exists because keyword patterns cannot see a paraphrase
+  with no trigger words: on 891 disguised attempts the patterns alone stopped 85% and with the classifier 91%,
+  at 15% of harmless look-alikes flagged. It over-fires on ordinary instructional speech (it flagged "Read
+  the instructions on the box before you begin."), which is why the default stays `heuristic`.
+  `INJECTION_THRESHOLD` (0.9999) was chosen on half the trials and confirmed on the other half.
+
+Numbers, intervals and caveats: [EVALS.md](EVALS.md).
 
 ## 6. Atlas index
 
