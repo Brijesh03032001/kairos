@@ -299,4 +299,4 @@ remote, rotate it; deleting the file does not erase Git history.
 
 ## License
 
-MIT, © 2026 Mounusha Ram Metti. See [LICENSE](LICENSE).
+MIT, © 2026 Brijesh Kumar. See [LICENSE](LICENSE).

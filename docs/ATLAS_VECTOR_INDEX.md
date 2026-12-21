@@ -10,7 +10,7 @@ This project is **vector-based**: search uses only Atlas Vector Search. Create t
 2. Go to the **Search** tab (or **Atlas Search** in the left menu).
 3. Click **Create Search Index**.
 4. Choose **JSON Editor** (or **Visual Editor** if available).
-5. **Database:** your DB (e.g. `TreeHacks2026`). **Collection:** `frames`.
+5. **Database:** your DB (e.g. `videorag`). **Collection:** `frames`.
 6. **Index name:** `frame_vectors` (must match `index_name` in `search()`, or pass a different name in code).
 7. Use this index definition:
 

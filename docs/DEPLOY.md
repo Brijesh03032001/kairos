@@ -43,16 +43,19 @@ curl http://127.0.0.1:8000/health
 
 ## Fly.io
 
-After configuring secrets with `fly secrets set`, deploy with:
+One-time setup on **your own** Fly account (the app name lives in `fly.toml`):
 
 ```bash
+fly apps create shotspot-brijesh        # or pick another name and edit fly.toml
+fly secrets set MONGODB_URI=... MONGODB_DB=videorag MODAL_TOKEN_ID=... MODAL_TOKEN_SECRET=... ALLOWED_ORIGINS=...
 fly deploy
 fly status
 ```
 
-The GitHub **Fly Deploy** workflow is intentionally manual and requires the
-`FLY_API_TOKEN` repository secret plus approval for the `production`
-environment. Normal pushes run CI without attempting a deployment.
+To deploy from GitHub Actions, add your token as the `FLY_API_TOKEN` repository
+secret (`fly tokens create deploy`). The **Fly Deploy** workflow runs on pushes to
+`main` that change code (docs, images and Markdown are ignored) and skips itself
+cleanly while the secret is unset. It can also be started by hand from the Actions tab.
 
 ## Frontend
 
